@@ -6,6 +6,84 @@
 - **طريقة الشغل:** كل مرحلة ليها issue. كل بند PR صغير: تصميم ثم تنفيذ ثم مراجعة، ومفيش دمج من غير موافقة أحمد. كل خاصية في بلجن الشركة مقفولة لو `WFO_HQ_URL` مش متعرّف، فالشركة الحالية ما تتأثرش.
 - **القيم المؤقتة:** الأسئلة اللي لسه مستنية قرار أحمد ليها قيمة افتراضية تحت. الكود يقراها من الإعدادات، فتغييرها بعدين ما يحتاجش كود.
 
+## المعمارية
+
+بلجن واحد `wfo-hq` مقسوم لموديولات واضحة (Modular Monolith). ده أبسط من إن كل جزء يبقى خدمة لوحده، ونفس الوقت سهل نوسّعه ونصلحه. التفاصيل الكاملة لكل مرحلة بتتحفظ في `docs/tasks/`.
+
+**مش هنعمله:** خدمات منفصلة، event sourcing، ORM، framework، أو لوحة React. شاشات wp-admin العادية كفاية.
+
+### شكل الملفات
+
+```
+wfo-hq/                         ← الفولدر الوحيد اللي بيتشحن للسيرفر
+  wfo-hq.php                    الهيدر، فحص نسخة PHP، الثوابت، Plugin::boot()
+  uninstall.php                 ما بيمسحش بيانات
+  migrations/0001_*.php         الـ migrations المرقّمة
+  src/
+    autoload.php                autoloader بسيط: WfoHq\X\Y ← src/X/Y.php
+    Plugin.php                  نقطة التجميع: بيبني الخدمات وبيسجّل كل موديول
+    Platform/                   المشترك: Clock، Db و Transaction، الأخطاء، Migrations، الصلاحيات، Audit، شاشة الأدمن
+    Plans/ Companies/ Subscriptions/ Billing/ Licensing/ Provisioning/
+      Domain/                   القواعد: PHP عادي من غير WordPress
+      Application/              الخدمات (*Service) والـ interfaces اللي محتاجاها
+      Infrastructure/           Wpdb*Repository، شاشات الأدمن، REST، cron، و <Module>Module.php للـ hooks
+tests/unit/                     اختبارات القواعد من غير WordPress
+tests/integration/              اختبارات على WordPress و MySQL حقيقيين (wp eval-file)
+tests/check_boundaries.py       فحص حدود الموديولات والطبقات
+docs/tasks/<feature>.md         تصميم كل مرحلة قبل تنفيذها
+```
+
+- Composer لأدوات التطوير بس (PHPUnit و phpstan و phpcs). السيرفر عمره ما يحتاج Composer، و `vendor/` ما بيتشحنش.
+- أقل نسخة: PHP 8.1 و WordPress 6.5. موقع واحد بس، مش Multisite.
+
+### الطبقات جوه كل موديول
+
+1. **Domain (القواعد):** حساب فترة الفاتورة، أثر الدفع، الوضع اللي الشركة فيه. ممنوع فيها WordPress أو `$wpdb` أو الوقت الحالي أو أي global. أي كسر لقاعدة بيرمي `DomainError` بكود ثابت.
+2. **Application (الخدمات):** دالة لكل عملية، زي `suspend($companyId)`. بتفتح transaction، تقرا (بـ `FOR UPDATE` لو لازم)، تنادي القواعد، تحفظ، تسجّل في `Audit`، وتعمل commit. بتاخد الوقت من `Clock` والتخزين من interfaces، ومفيهاش `$wpdb` ولا hooks ولا `get_option`.
+3. **Infrastructure (الربط بـ WordPress):** هنا كل الأمان والقراءة من الطلب. كل فورم أدمن: فحص `wfohq_manage` ثم nonce ثم تنظيف المدخلات. كل route في REST ليها permission callback، والـ route العامة (فحص الترخيص في المرحلة 3) لازم تتكتب في قايمة مسموحة ومعاها حد محاولات. كل استعلام بـ `prepare`، وكل عرض بيتعمل له escape.
+
+### إزاي الموديولات بتكلّم بعض
+
+- الواجهة العامة لأي موديول هي كلاسات `Application\*Service` وقيم الـ Domain اللي بترجعها.
+- موديول ممكن يستعمل Application و Domain بتوع موديول تاني، لكن عمره ما يلمس Infrastructure بتاعته أو جداوله.
+- كل جدول ليه موديول واحد صاحبه (مكتوب في `tests/boundaries.json`)، واسمه ما يظهرش غير في Infrastructure بتاعة الموديول ده وفي `migrations/`.
+- `audit_log` تبع Platform، وكل الموديولات بتكتب فيه عن طريق `Audit` بس.
+
+### الأخطاء والـ transactions والوقت
+
+- `DomainError`: قاعدة اتكسرت، بتظهر رسالة في الأدمن أو `409/422` في REST. `StorageError`: قاعدة البيانات رفضت، وعمره ما يتسكت عليه. `WP_Error` في الطرف بس.
+- `Transaction::run(fn)`: BEGIN ثم COMMIT، أو ROLLBACK ويرمي الخطأ تاني. لو اتنادى جوه transaction تانية بيدخل فيها، والأولى بس هي اللي بتعمل commit. كل الجداول InnoDB.
+- كل الأوقات المتخزنة UTC، وبتتحوّل لتوقيت القاهرة وقت العرض بس. الوقت بييجي من `Clock`، وفي الاختبارات `FrozenClock`.
+
+### التسمية
+
+- الجداول `{$wpdb->prefix}wfohq_<جمع>`، والـ options والـ hooks والـ cron `wfohq_<اسم>`، والصلاحيات `wfohq_<فعل>`.
+- REST تحت `wfo-hq/v1/<kebab>`، والـ nonces `wfohq_<شاشة>_<فعل>`.
+- أفعال السجل `<حاجة>.<فعل_ماضي>` زي `company.suspended` و `schema.migrated`.
+- الفلوس أرقام صحيحة بالقرش وآخرها `_minor`، والأوقات آخرها `_at`.
+
+### الـ migrations
+
+- الملف `migrations/NNNN_اسم.php`، 4 أرقام من 0001 من غير فراغات، وما يتعدلش بعد الدمج.
+- كل ملف بيرجّع `function (Db $db): void`، وبيفشل برمي خطأ. SQL صريح (`CREATE TABLE IF NOT EXISTS … ENGINE=InnoDB`) مش `dbDelta`، لأن `dbDelta` بيفشل من غير ما يقول.
+- MySQL بيعمل commit مع أي تغيير في الجداول، فلازم كل migration تتشغّل مرتين من غير ضرر. مفيش رجوع لورا: الغلطة بتتصلّح بـ migration جديدة.
+- المشغّل بيشتغل عند التفعيل، وعند أول طلب بعد التحديث لو رقم قاعدة البيانات أقل من رقم الكود. قفل `GET_LOCK` يمنع طلبين يشغّلوها مع بعض، والرقم بيتسجّل بعد كل migration. لو واحدة فشلت بيقف، ويفضل الرقم على اللي قبلها، ويظهر تنبيه لأحمد.
+- التغييرات الكبيرة على البيانات بتتعمل على دفعات بالـ cron، مش جوه migration.
+
+### الاختبارات والفحوصات
+
+- `tests/unit`: PHPUnit من غير WordPress، للقواعد والأجزاء النقية في Platform. سريعة.
+- `tests/integration`: سكربتات `wp eval-file` على WordPress و MySQL 8 حقيقيين، زي ريبو البلجن. بتختبر الـ migrations والـ transactions والصلاحيات فعلا.
+- `check_boundaries.py`: القواعد ما تستعملش WordPress، الخدمات ما تستعملش `$wpdb` ولا hooks، مفيش موديول بيلمس Infrastructure بتاعة موديول تاني، الجدول ما يظهرش بره صاحبه، مفيش تعديل أو مسح في `audit_log`، أرقام الـ migrations متتالية. كل قاعدة بتتجرّب الأول على مثال غلط.
+- الـ CI: `php -l` على 8.1 و 8.3 و 8.4، و phpstan (level 6)، و phpcs (توافق PHP 8.1 وقواعد الأمان بس من WordPress Coding Standards)، و PHPUnit، والتكامل على PHP 8.1 مع MySQL 8.
+
+### الأمان
+
+- مفتاح توقيع التراخيص في ملف بره الـ webroot ومساره في `wp-config`، مش في قاعدة البيانات، والتوقيع بـ sodium (Ed25519) اللي جوه PHP.
+- صلاحية واحدة `wfohq_manage`: بتتدّي عند التفعيل للأدمن اللي فعّل البلجن بس، ومش لدور administrator كله.
+- كل دفعة ليها رقم مميز، علشان لو اتسجلت مرتين ما تتحسبش مرتين.
+- `audit_log` بيتكتب بس: مفيش كود بيعدّل فيه أو يمسح منه، والفحص بيمنع ده، والحذف عمره ما بيمسحه.
+
 ## المراحل
 
 | # | المرحلة | الريبو | الـ issue |

@@ -1,0 +1,5 @@
+/vendor/
+/.phpunit.cache/
+/wfo-hq.zip
+__pycache__/
+*.py[cod]

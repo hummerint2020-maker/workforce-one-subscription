@@ -1,0 +1,8 @@
+{
+  "_doc": "Who owns each HQ table (PLAN.md, المعمارية). A table name may appear only in its owner's folder and in wfo-hq/migrations/. Public REST routes (no capability check) must be listed here.",
+  "modules": ["Plans", "Companies", "Subscriptions", "Billing", "Licensing", "Provisioning"],
+  "tables": {
+    "audit_log": "Platform/Audit"
+  },
+  "public_routes": []
+}
