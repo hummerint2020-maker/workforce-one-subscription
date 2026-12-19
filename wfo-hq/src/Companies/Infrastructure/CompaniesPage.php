@@ -86,7 +86,7 @@ final class CompaniesPage
                 esc_html($company->name),
                 esc_html($company->slug),
                 esc_html($company->status->value),
-                esc_html($plan !== null && $version !== null ? $plan->code . ' v' . $version->version : '—'),
+                esc_html($plan !== null ? $plan->code . ' v' . $version->version : '—'),
                 esc_html($sub !== null ? $sub->status->value : '—'),
                 esc_html(Time::show(Dates::toDb($company->createdAt), 'Y-m-d'))
             );
