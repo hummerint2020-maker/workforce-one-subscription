@@ -35,9 +35,7 @@ final class DbTransaction implements Transaction
         try {
             $session = $this->connection->connectionId();
             $result = $work();
-            if ($this->rollbackOnly) {
-                throw new StorageError('A step inside the transaction failed; nothing was saved.');
-            }
+            $this->refuseIfAnInnerStepFailed();
             // A lost connection is reopened by WordPress in autocommit mode: the steps before it were rolled back
             // by the server and the steps after it were saved on their own. Refuse to report that as one success.
             if ($this->connection->connectionId() !== $session) {
@@ -52,6 +50,13 @@ final class DbTransaction implements Transaction
             $this->rollbackOnly = false;
         }
         return $result;
+    }
+
+    private function refuseIfAnInnerStepFailed(): void
+    {
+        if ($this->rollbackOnly) {
+            throw new StorageError('A step inside the transaction failed; nothing was saved.');
+        }
     }
 
     private function rollbackQuietly(): void

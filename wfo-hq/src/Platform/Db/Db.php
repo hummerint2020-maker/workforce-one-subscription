@@ -26,7 +26,7 @@ final class Db implements Connection
     /** The database name and table prefix: tells this site's locks apart from another site's on the same server. */
     public function siteKey(): string
     {
-        return $this->wpdb->dbname . '|' . $this->wpdb->prefix;
+        return (defined('DB_NAME') ? (string) constant('DB_NAME') : '') . '|' . $this->wpdb->prefix;
     }
 
     public function connectionId(): string
@@ -101,7 +101,7 @@ final class Db implements Connection
     {
         $rows = $this->wpdb->get_results($this->prepare($sql, $args), ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared just above.
         $this->throwOnError();
-        return is_array($rows) ? array_values($rows) : [];
+        return is_array($rows) ? $rows : [];
     }
 
     /** @param array<int, mixed> $args */

@@ -53,7 +53,7 @@ final class MigrationFiles
             throw new \UnexpectedValueException('Cannot read the migrations folder: ' . $dir);
         }
         $paths = [];
-        foreach (self::fromNames(array_values($names)) as $number => $name) {
+        foreach (self::fromNames($names) as $number => $name) {
             $paths[$number] = rtrim($dir, '/') . '/' . $name;
         }
         return $paths;
