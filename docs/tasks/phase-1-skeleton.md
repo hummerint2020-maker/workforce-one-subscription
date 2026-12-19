@@ -77,7 +77,7 @@ Append-only, realistically: the store has `insert()` only, the boundary check fo
 
 ## Capability
 
-Granted on activation to the activating user only, and only if they have `manage_options`; never to the administrator role. WP-CLI activation has no user, so nobody gets it, and a notice to administrators prints `wp user add-cap <user> wfohq_manage`.
+Granted on activation to the activating user only, only if they have `manage_options`, and only while nobody holds it (otherwise any administrator could deactivate and reactivate to give it to themselves); never to the administrator role. WP-CLI activation has no user, so nobody gets it, and a notice to administrators prints `wp user add-cap <user> wfohq_manage`.
 
 ## CI
 
@@ -105,3 +105,12 @@ Granted on activation to the activating user only, and only if they have `manage
 4. Admin language: default English strings in `__()` (text domain `wfo-hq`), Arabic translation later.
 5. Will HQ sit behind Cloudflare or another proxy? Default: `REMOTE_ADDR` only.
 6. Audit retention: default forever.
+
+## Where the code differs from this design (after review)
+
+- `schema.migrated` entries are written as the system (actor 0, no IP), whichever request triggered the update; `WpRequestContext` also gives no IP for cron.
+- `MigrationFiles` skips dotfiles and non-`.php` names (`.DS_Store`, editor backups); a bad `.php` name is stored as a migration error (number 0) instead of failing silently.
+- After saving each version the runner reads it back; if it did not stick, that counts as a failure.
+- `DbTransaction` compares the database connection id at the start and before `COMMIT`: if WordPress reconnected in the middle, it throws instead of reporting a half-saved change as success.
+- `Audit` turns objects in `details` into arrays before redacting, so a secret inside an object is redacted too.
+- The lock name uses the database name and table prefix from `$wpdb` (no `DB_NAME` constant).
