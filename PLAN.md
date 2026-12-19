@@ -104,10 +104,10 @@ docs/tasks/<feature>.md         تصميم كل مرحلة قبل تنفيذها
 
 بلجن فاضي شغال، فيه كل أدوات الفحص، من غير أي شاشة للعميل.
 
-- [ ] 1.1 الملف الرئيسي `wfo-hq/wfo-hq.php`، autoloader بـ namespace `WfoHq\`، صلاحية `wfohq_manage` لأحمد بس، وقائمة فاضية في wp-admin.
-- [ ] 1.2 مشغّل migrations مرقّمة (`migrations/0001_*.php`) بيسجّل آخر رقم في option، وبيشتغل عند التفعيل والتحديث.
-- [ ] 1.3 PHPUnit و phpstan و phpcs و CI على GitHub Actions، وملف `CLAUDE.md` بنفس طريقة الشغل بتاعة ريبو البلجن.
-- [ ] 1.4 جدول `audit_log` وخدمة `Audit::record()`.
+- [x] 1.1 الملف الرئيسي `wfo-hq/wfo-hq.php`، autoloader بـ namespace `WfoHq\`، صلاحية `wfohq_manage` لأحمد بس، وقائمة فاضية في wp-admin.
+- [x] 1.2 مشغّل migrations مرقّمة (`migrations/0001_*.php`) بيسجّل آخر رقم في option، وبيشتغل عند التفعيل والتحديث.
+- [x] 1.3 PHPUnit و phpstan و phpcs و CI على GitHub Actions، وملف `CLAUDE.md` بنفس طريقة الشغل بتاعة ريبو البلجن.
+- [x] 1.4 جدول `audit_log` وخدمة `Audit::record()`.
 
 **شرط القبول:** التفعيل على WordPress نظيف من غير أخطاء، والـ migrations بتشتغل مرة واحدة، والـ CI أخضر.
 
