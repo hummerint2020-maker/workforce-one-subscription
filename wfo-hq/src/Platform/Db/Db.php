@@ -10,6 +10,9 @@ use WfoHq\Platform\Errors\StorageError;
  */
 final class Db implements Connection
 {
+    /** WordPress's reconnect setting while a session is held; null when none is held. */
+    private ?int $savedReconnectRetries = null;
+
     public function __construct(private readonly \wpdb $wpdb)
     {
     }
@@ -32,6 +35,24 @@ final class Db implements Connection
     public function connectionId(): string
     {
         return (string) $this->var('SELECT CONNECTION_ID()');
+    }
+
+    public function holdSession(): string
+    {
+        if ($this->savedReconnectRetries === null) {
+            // wpdb keeps this property protected but lets it be read and set through its magic accessors.
+            $this->savedReconnectRetries = (int) $this->wpdb->__get('reconnect_retries');
+            $this->wpdb->__set('reconnect_retries', 0);
+        }
+        return $this->connectionId();
+    }
+
+    public function releaseSession(): void
+    {
+        if ($this->savedReconnectRetries !== null) {
+            $this->wpdb->__set('reconnect_retries', $this->savedReconnectRetries);
+            $this->savedReconnectRetries = null;
+        }
     }
 
     public function charsetCollate(): string

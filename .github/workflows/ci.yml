@@ -97,6 +97,14 @@ jobs:
           touch "$WP/wp-content/debug.log"
           if grep -E 'PHP (Warning|Notice|Deprecated|Fatal error|Parse error)|WordPress database error' "$WP/wp-content/debug.log"; then exit 1; fi
           echo "no PHP notices, warnings or database errors"
+      - name: A killed database session inside a transaction saves nothing and never reports success
+        run: |
+          set +e
+          out=$(wp eval-file tests/integration/session_lost.php --path="$WP" 2>&1); code=$?
+          set -e
+          echo "$out"
+          if [ "$code" -eq 0 ] || echo "$out" | grep -q SAVED; then echo "The transaction reported success"; exit 1; fi
+          wp eval-file tests/integration/session_lost_check.php --path="$WP"
       - name: Uninstall keeps the data
         run: |
           wp plugin uninstall wfo-hq --deactivate --skip-delete --path="$WP"

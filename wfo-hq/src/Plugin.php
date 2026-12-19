@@ -101,6 +101,6 @@ final class Plugin
     {
         // Migrations are the system's own act, whichever request triggers them.
         $audit = new Audit(new WpdbAuditStore($this->db()), $this->clock(), new SystemContext());
-        return new Runner($this->db(), $this->clock(), $audit, Migrations::dir());
+        return new Runner($this->db(), $this->clock(), $this->transaction(), $audit, Migrations::dir(), Migrations::LATEST);
     }
 }

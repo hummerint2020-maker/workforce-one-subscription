@@ -5,6 +5,7 @@ namespace WfoHq\Platform\Migrations;
 use WfoHq\Platform\Audit\Audit;
 use WfoHq\Platform\Clock\Clock;
 use WfoHq\Platform\Db\Db;
+use WfoHq\Platform\Db\Transaction;
 
 /**
  * Applies the numbered migrations that the database has not had yet, one at a time, under a database lock.
@@ -23,11 +24,17 @@ final class Runner
     /** After a failure, normal requests wait this long before trying again (activation does not wait). */
     private const RETRY_AFTER = 300;
 
+    /**
+     * @param int $expected the highest migration the code expects (Migrations::LATEST); a folder that ends
+     *                      anywhere else is an incomplete or mixed upload and runs nothing
+     */
     public function __construct(
         private readonly Db $db,
         private readonly Clock $clock,
+        private readonly Transaction $transaction,
         private readonly ?Audit $audit,
         private readonly string $dir,
+        private readonly int $expected,
         private readonly string $versionOption = Migrations::VERSION_OPTION,
         private readonly string $errorOption = Migrations::ERROR_OPTION,
     ) {
@@ -53,6 +60,13 @@ final class Runner
             return $this->fail(0, $e); // e.g. a stray .php file in migrations/
         }
         $latest = $files === [] ? 0 : max(array_keys($files));
+        if ($latest !== $this->expected) {
+            return $this->fail($this->expected, new \UnexpectedValueException(sprintf(
+                'The plugin expects database updates up to %04d but its migrations folder ends at %04d. Upload the whole plugin again.',
+                $this->expected,
+                $latest
+            )));
+        }
 
         $lock = $this->lockName();
         if ($this->db->var('SELECT GET_LOCK(%s, %d)', $lock, $force ? 10 : 0) !== '1') {
@@ -83,15 +97,19 @@ final class Runner
                 } catch (\Throwable $e) {
                     return $this->fail($number, $e);
                 }
-                update_option($this->versionOption, $number, true);
+                // The version and its audit entry are saved together or not at all. If the entry cannot be written,
+                // the version stays behind and the next run applies this (rerunnable) migration again.
+                try {
+                    $this->transaction->run(function () use ($number, $path): void {
+                        update_option($this->versionOption, $number, true);
+                        $this->audit?->record('schema.migrated', 'schema', $number, ['file' => basename($path)]);
+                    });
+                } catch (\Throwable $e) {
+                    $this->forgetCachedVersion();
+                    return $this->fail($number, new \RuntimeException('Applied, but it could not be recorded: ' . $e->getMessage(), 0, $e));
+                }
                 if ($this->storedVersionFresh() !== $number) {
                     return $this->fail($number, new \RuntimeException('The applied version could not be saved.'));
-                }
-                try {
-                    $this->audit?->record('schema.migrated', 'schema', $number, ['file' => basename($path)]);
-                } catch (\Throwable $e) {
-                    // The migration itself is applied; a missing log row must not stop the next one.
-                    error_log('Workforce One HQ: could not log migration ' . $number . ': ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
                 }
             }
             delete_option($this->errorOption);
@@ -118,11 +136,18 @@ final class Runner
         return 'wfohq_migrate_' . substr(md5($this->db->siteKey() . '|' . $this->versionOption), 0, 16);
     }
 
-    /** The stored version read straight from the options table, past any object cache. */
-    private function storedVersionFresh(): int
+    /** After a rolled-back save, the object cache may still hold the version that was never committed. */
+    private function forgetCachedVersion(): void
     {
         wp_cache_delete($this->versionOption, 'options');
         wp_cache_delete('alloptions', 'options');
+        wp_cache_delete('notoptions', 'options');
+    }
+
+    /** The stored version read straight from the options table, past any object cache. */
+    private function storedVersionFresh(): int
+    {
+        $this->forgetCachedVersion();
         $value = $this->db->var(
             'SELECT option_value FROM %i WHERE option_name = %s',
             $this->db->optionsTable(),

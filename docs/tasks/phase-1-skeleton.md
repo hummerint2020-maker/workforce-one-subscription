@@ -114,3 +114,10 @@ Granted on activation to the activating user only, only if they have `manage_opt
 - `DbTransaction` compares the database connection id at the start and before `COMMIT`: if WordPress reconnected in the middle, it throws instead of reporting a half-saved change as success.
 - `Audit` turns objects in `details` into arrays before redacting, so a secret inside an object is redacted too.
 - The lock name uses the database name and table prefix from `$wpdb` (no `DB_NAME` constant).
+
+## Codex review (PR #10), applied
+
+- `DbTransaction` holds one database session: WordPress's automatic reconnect is off from `START TRANSACTION` to the end, so a lost connection ends in an error (or WordPress's database error page) instead of a query rerun on a new session outside the transaction. A failed `COMMIT` throws `CommitUncertain` (the change may or may not be saved: read it back before retrying, by its idempotency key in phase 6). CI kills the session between two writes on MySQL and checks from a new connection that nothing was saved.
+- The runner saves each version and its `schema.migrated` entry in one transaction; if the entry cannot be written the version stays behind (object cache cleared) and the next run reapplies the rerunnable migration and writes one entry.
+- The runner takes the expected version (`Migrations::LATEST`); a folder that ends anywhere else (empty, or the last file missing) fails with both numbers and runs nothing.
+- `tests/__pycache__` removed from git and ignored.
