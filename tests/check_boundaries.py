@@ -6,7 +6,8 @@
   B4  a wfohq_<table> name appears only in its owner's folder (tests/boundaries.json) and in wfo-hq/migrations/;
   B5  nothing updates, deletes, replaces or truncates audit_log;
   B6  a REST route with __return_true as its permission callback must be listed in public_routes;
-  B7  migration files are numbered 0001 … with no gaps and the highest equals Migrations::LATEST.
+  B7  migration files are numbered 0001 … with no gaps and the highest equals Migrations::LATEST;
+  B8  a module uses another module's classes only if that module is in its "depends" (tests/boundaries.json).
 Each rule is first run on a bad example of its own, so a rule that cannot fail fails the check.
 Usage: python3 tests/check_boundaries.py
 """
@@ -33,7 +34,7 @@ FORBIDDEN_BUILTINS = {'time', 'date', 'strtotime', 'mktime', 'microtime', 'hrtim
 
 def php_builtins():
     try:
-        out = subprocess.run(['php', '-n', '-r', 'echo json_encode(get_defined_functions()["internal"]);'], capture_output=True, text=True, check=True).stdout
+        out = subprocess.run(['php', '-r', 'echo json_encode(get_defined_functions()["internal"]);'], capture_output=True, text=True, check=True).stdout
         return {f.lower() for f in json.loads(out)}
     except Exception:
         sys.exit('check_boundaries.py needs php on the PATH (it reads the list of PHP\'s own functions).')
@@ -47,6 +48,7 @@ WPDB_WRITE = r"->\s*(?:update|delete|replace)\s*\(\s*[^;]*audit_log"
 ANY_WRITE = r'(?i)\b(?:UPDATE|DELETE|REPLACE|TRUNCATE|DROP\s+TABLE|ALTER\s+TABLE|RENAME\s+TABLE)\b|->\s*(?:update|delete|replace)\s*\('
 TABLE_REF = re.compile(r"""(?:wfohq_|table\(\s*['"])([a-z][a-z0-9_]*)""")
 USE_INFRA = re.compile(r'WfoHq\\([A-Za-z0-9_]+)\\Infrastructure\\')
+USE_MODULE = re.compile(r'WfoHq\\([A-Za-z0-9_]+)\\')
 
 
 COMMENT_OR_STRING = re.compile(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|/\*.*?\*/|//[^\n]*|#(?!\[)[^\n]*", re.S)
@@ -135,6 +137,15 @@ def b5(src, r):
     return 'audit_log' in table_names(src) and not r.startswith('migrations/') and bool(re.search(ANY_WRITE, src))
 
 
+def b8(path, src):
+    parts = rel(path).split('/')
+    if len(parts) < 3 or parts[0] != 'src' or parts[1] not in CONFIG['modules']:
+        return []
+    mine = parts[1]
+    allowed = set(CONFIG.get('depends', {}).get(mine, [])) | {mine}
+    return sorted({m for m in USE_MODULE.findall(src) if m in CONFIG['modules'] and m not in allowed})
+
+
 def self_test():
     bad_domain = "<?php namespace WfoHq\\Plans\\Domain; class X { function f() { global $wpdb; return time() + get_option('a'); } }"
     assert len(pure_violations(bad_domain, PURE_BAD)) >= 3, 'B1 cannot fail'
@@ -159,6 +170,8 @@ def self_test():
     assert 'DELETE' in strip_comments("$a = '#tag'; $db->exec('DELETE FROM x'); // gone"), 'strip_comments eats code after a # in a string'
     assert 'gone' not in strip_comments("$a = 1; // gone\n# also gone"), 'strip_comments keeps comments'
     assert public_route_problems("register_rest_route('wfo-hq/v1', '/x', ['permission_callback' => '__return_true']);", []), 'B6 cannot fail'
+    assert b8(os.path.join(SRC, 'Plans', 'Application', 'X.php'), 'use WfoHq\\Companies\\Application\\CompanyService;') == ['Companies'], 'B8 cannot fail'
+    assert b8(os.path.join(SRC, 'Companies', 'Application', 'X.php'), 'use WfoHq\\Plans\\Domain\\Plan; use WfoHq\\Platform\\Db\\Db;') == [], 'B8 refuses an allowed module or Platform'
     assert migration_problems(['0001_a.php', '0003_c.php'], 3) and migration_problems(['0001_a.php'], 2), 'B7 cannot fail'
     assert not migration_problems(['0001_a.php', '0002_b.php'], 2), 'B7 flags good files'
 
@@ -186,6 +199,7 @@ def main():
         if b5(src, r):
             problems.append('%s: B5 changes or deletes audit_log rows' % r)
         problems += ['%s: B6 %s' % (r, p) for p in public_route_problems(src, CONFIG['public_routes'])]
+        problems += ['%s: B8 uses module %s, not in its depends' % (r, m) for m in b8(path, src)]
 
     latest = int(re.search(r'const\s+LATEST\s*=\s*(\d+)', open(os.path.join(SRC, 'Platform', 'Migrations', 'Migrations.php')).read()).group(1))
     names = [n for n in os.listdir(os.path.join(PLUGIN, 'migrations')) if n.endswith('.php') and n != 'index.php']

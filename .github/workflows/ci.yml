@@ -46,17 +46,29 @@ jobs:
         run: python3 tests/check_boundaries.py
 
   integration:
-    name: WordPress + MySQL (PHP 8.1)
+    name: WordPress + ${{ matrix.db.name }} (PHP 8.1)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db:
+          - name: MySQL 8.0
+            image: mysql:8.0
+            health: mysqladmin ping -proot
+          - name: MariaDB 10.11
+            image: mariadb:10.11
+            health: healthcheck.sh --connect --innodb_initialized
     services:
       mysql:
-        image: mysql:8.0
+        image: ${{ matrix.db.image }}
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: wordpress
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: wordpress
         ports: ['3306:3306']
         options: >-
-          --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+          --health-cmd="${{ matrix.db.health }}" --health-interval=5s --health-timeout=5s --health-retries=20
     env:
       WP: /tmp/wordpress
     steps:
@@ -113,6 +125,7 @@ jobs:
       - name: Build the plugin zip
         run: zip -qr wfo-hq.zip wfo-hq
       - uses: actions/upload-artifact@v4
+        if: matrix.db.image == 'mysql:8.0'
         with:
           name: wfo-hq
           path: wfo-hq.zip

@@ -49,3 +49,27 @@ function wfohq_die_throws(): void
         throw new \RuntimeException('wp_die: ' . (is_string($message) ? $message : 'error'));
     });
 }
+
+/** A fresh company on the first selectable plan version; returns [company id, plan version id]. @return array{int, int} */
+function wfohq_new_company(string $prefix = 'it'): array
+{
+    $plugin = \WfoHq\Plugin::instance();
+    $choices = $plugin->plans()->selectableVersions();
+    $versionId = $choices[0]['version']->id;
+    $slug = $prefix . '-' . strtolower(wp_generate_password(8, false));
+    $id = $plugin->companies()->add(\WfoHq\Companies\Domain\NewCompany::from($slug, 'Test ' . $slug, $slug . '@example.com', '', '', ''), $versionId, 'monthly');
+    return [$id, $versionId];
+}
+
+function wfohq_audit_count(string $action, string $objectType, int|string $objectId): int
+{
+    global $wpdb;
+    return (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}wfohq_audit_log WHERE action = %s AND object_type = %s AND object_id = %s", $action, $objectType, (string) $objectId)); // phpcs:ignore
+}
+
+/** The DomainError code a callable throws, or ''. */
+function wfohq_error_code(callable $fn): string
+{
+    $e = wfohq_throws($fn);
+    return $e instanceof \WfoHq\Platform\Errors\DomainError ? $e->errorCode : ($e !== null ? get_class($e) . ': ' . $e->getMessage() : '');
+}
