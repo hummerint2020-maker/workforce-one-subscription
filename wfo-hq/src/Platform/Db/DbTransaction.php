@@ -60,6 +60,11 @@ final class DbTransaction implements Transaction
         return $result;
     }
 
+    public function inTransaction(): bool
+    {
+        return $this->depth > 0;
+    }
+
     private function refuseIfAnInnerStepFailed(): void
     {
         if ($this->rollbackOnly) {

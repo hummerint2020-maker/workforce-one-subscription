@@ -8,7 +8,7 @@ namespace WfoHq\Platform\Migrations;
  */
 final class Migrations
 {
-    public const LATEST = 1;
+    public const LATEST = 5;
 
     public const VERSION_OPTION = 'wfohq_db_version';
 
