@@ -10,15 +10,15 @@
 
 | # | المرحلة | الريبو | الـ issue |
 | --- | --- | --- | --- |
-| 1 | هيكل بلجن HQ | هنا | ISSUE_1 |
-| 2 | الشركات والباقات والاشتراكات | هنا | ISSUE_2 |
-| 3 | التراخيص وفحص الترخيص | هنا | ISSUE_3 |
-| 4 | موديول الترخيص في البلجن (مراقبة بس) | Saas-workforceone-app | ISSUE_4 |
-| 5 | تطبيق الأوضاع والحدود في البلجن | Saas-workforceone-app | ISSUE_5 |
-| 6 | الفواتير والدفع اليدوي | هنا | ISSUE_6 |
-| 7 | إنشاء الشركات والوكيل | الاتنين | ISSUE_7 |
-| 8 | Paymob عن طريق WooCommerce | هنا | ISSUE_8 |
-| 9 | الاستعداد لأول عميل | الاتنين | ISSUE_9 |
+| 1 | هيكل بلجن HQ | هنا | [#1](https://github.com/hummerint2020-maker/workforce-one-subscription/issues/1) |
+| 2 | الشركات والباقات والاشتراكات | هنا | [#2](https://github.com/hummerint2020-maker/workforce-one-subscription/issues/2) |
+| 3 | التراخيص وفحص الترخيص | هنا | [#3](https://github.com/hummerint2020-maker/workforce-one-subscription/issues/3) |
+| 4 | موديول الترخيص في البلجن (مراقبة بس) | Saas-workforceone-app | [#4](https://github.com/hummerint2020-maker/workforce-one-subscription/issues/4) |
+| 5 | تطبيق الأوضاع والحدود في البلجن | Saas-workforceone-app | [#5](https://github.com/hummerint2020-maker/workforce-one-subscription/issues/5) |
+| 6 | الفواتير والدفع اليدوي | هنا | [#6](https://github.com/hummerint2020-maker/workforce-one-subscription/issues/6) |
+| 7 | إنشاء الشركات والوكيل | الاتنين | [#7](https://github.com/hummerint2020-maker/workforce-one-subscription/issues/7) |
+| 8 | Paymob عن طريق WooCommerce | هنا | [#8](https://github.com/hummerint2020-maker/workforce-one-subscription/issues/8) |
+| 9 | الاستعداد لأول عميل | الاتنين | [#9](https://github.com/hummerint2020-maker/workforce-one-subscription/issues/9) |
 
 ---
 
