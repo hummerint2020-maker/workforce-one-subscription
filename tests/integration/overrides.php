@@ -33,6 +33,8 @@ $first = $overrides->add($company, 'max_employees', '35', $at('+30 days'), 'busy
 wfohq_same(35, $entitlements->forCompany($company)?->limit('max_employees'), 'with an exception: its value');
 wfohq_same($first, $entitlements->forCompany($company)?->overrideFor('max_employees'), 'and it says which exception set it');
 wfohq_same(1, wfohq_audit_count('override.added', 'override', $first), 'override.added logged');
+$details = json_decode((string) $GLOBALS['wpdb']->get_var($GLOBALS['wpdb']->prepare("SELECT details FROM {$GLOBALS['wpdb']->prefix}wfohq_audit_log WHERE action = 'override.added' AND object_id = %s", (string) $first)), true); // phpcs:ignore
+wfohq_same(['max_employees', '35'], [$details['entitlement'] ?? null, $details['value'] ?? null], 'the log names the entitlement and the value');
 
 $off = $overrides->add($company, 'feature.whatsapp', '0', $at('+7 days'), 'unpaid add-on');
 wfohq_same(false, $entitlements->forCompany($company)?->feature('whatsapp'), 'an exception can turn a feature off');

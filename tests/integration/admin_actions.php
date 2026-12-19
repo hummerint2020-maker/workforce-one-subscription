@@ -61,6 +61,16 @@ $flash = \WfoHq\Platform\Admin\Flash::take();
 wfohq_check(($flash['type'] ?? '') === 'error' && str_contains($flash['message'] ?? '', $slug) && ($flash['old']['slug'] ?? '') === $slug, 'with the reason and the typed fields');
 wfohq_same($before + 1, $count(), 'and saves nothing');
 
+// A refused version form comes back with the owner's ticks, not the defaults.
+$planId = Plugin::instance()->plans()->plans()[0]->id;
+$e = $post('wfohq_version_add', [
+    'plan_id' => (string) $planId, 'copied_from' => '1', 'price_monthly' => '1,500', 'price_yearly' => '0', 'currency' => 'EGP',
+    'valid_from' => '2027-01-01T10:00', 'max_employees' => '10', 'max_daily_workers' => '5', 'features_submitted' => '1', 'features' => ['breaks', 'tasks'],
+], 'wfohq_version_add_' . $planId);
+wfohq_check($e instanceof WfohqRedirected && str_contains($e->getMessage(), 'from=1'), 'a refused version form goes back to the copy it came from');
+$flash = \WfoHq\Platform\Admin\Flash::take();
+wfohq_same(['error', 'breaks,tasks', '1'], [$flash['type'] ?? null, $flash['old']['features'] ?? null, $flash['old']['features_submitted'] ?? null], 'with the ticked features kept');
+
 // A nonce made for one company does not work for another.
 $id = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$companies} WHERE slug = %s", $slug)); // phpcs:ignore
 $e = $post('wfohq_company_status', ['company_id' => (string) $id, 'status' => 'failed', 'reason' => 'test'], 'wfohq_company_status_' . ($id + 1000));

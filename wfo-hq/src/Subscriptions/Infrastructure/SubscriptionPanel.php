@@ -40,7 +40,7 @@ final class SubscriptionPanel
         $version = $this->plans->version($subscription->planVersionId);
         $plan = $version !== null ? $this->plans->plan($version->planId) : null;
         echo '<table class="form-table">';
-        self::row(__('Plan', 'wfo-hq'), $plan !== null && $version !== null ? sprintf('%s (%s), version %d', $plan->nameEn, $plan->code, $version->version) : '?');
+        self::row(__('Plan', 'wfo-hq'), $plan !== null ? sprintf('%s (%s), version %d', $plan->nameEn, $plan->code, $version->version) : '?');
         self::row(__('Status', 'wfo-hq'), $subscription->status->value);
         self::row(__('Billing', 'wfo-hq'), $subscription->cycle->value);
         self::row(__('Period', 'wfo-hq'), $subscription->periodStart !== null ? Time::show(Dates::toDb($subscription->periodStart), 'Y-m-d') . ' → ' . Time::show($subscription->periodEnd !== null ? Dates::toDb($subscription->periodEnd) : null, 'Y-m-d') : __('Not started (starts with billing)', 'wfo-hq'));

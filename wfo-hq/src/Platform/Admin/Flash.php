@@ -29,11 +29,30 @@ final class Flash
         return [
             'type'    => (string) ($flash['type'] ?? 'info'),
             'message' => (string) ($flash['message'] ?? ''),
-            'old'     => is_array($flash['old'] ?? null) ? array_map('strval', $flash['old']) : [],
+            'old'     => self::strings($flash['old'] ?? null),
         ];
     }
 
-    /** Prints the notice and returns the old form input. @return array<string, string> */
+    /**
+     * @return array<string, string>
+     */
+    private static function strings(mixed $values): array
+    {
+        $out = [];
+        if (is_array($values)) {
+            foreach ($values as $key => $value) {
+                if (is_scalar($value)) {
+                    $out[(string) $key] = (string) $value;
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Prints the notice and returns the old form input.
+     * @return array<string, string>
+     */
     public static function render(): array
     {
         $flash = self::take();

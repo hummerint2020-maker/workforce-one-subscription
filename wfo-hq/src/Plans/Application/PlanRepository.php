@@ -34,7 +34,10 @@ interface PlanRepository
     /** @return list<PlanVersion> newest first */
     public function versionsOf(int $planId): array;
 
-    /** @param list<int> $ids @return array<int, PlanVersion> */
+    /**
+     * @param list<int> $ids
+     * @return array<int, PlanVersion>
+     */
     public function versionsByIds(array $ids): array;
 
     public function markRetired(int $id, \DateTimeImmutable $now): void;

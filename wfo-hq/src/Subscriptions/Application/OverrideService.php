@@ -41,14 +41,14 @@ final class OverrideService
             }
             $actor = $this->context->actorUserId();
             foreach ($this->overrides->activeFor($companyId, $now) as $old) {
-                if ($old->key === $key) {
-                    $this->overrides->markEnded($old->id, $actor, $now);
-                    $this->audit->record('override.ended', 'override', $old->id, ['company_id' => $companyId, 'key' => $key, 'reason' => 'replaced by a new exception']);
+                if ($old->key === $key && $this->overrides->markEnded($old->id, $actor, $now) === 1) {
+                    // Only when this request ended it: an end() that committed first already wrote its own entry.
+                    $this->audit->record('override.ended', 'override', $old->id, ['company_id' => $companyId, 'entitlement' => $key, 'reason' => 'replaced by a new exception']);
                 }
             }
             $id = $this->overrides->insert($companyId, $key, $value, $reason, $expiresAt, $actor, $now);
             $this->audit->record('override.added', 'override', $id, [
-                'company_id' => $companyId, 'key' => $key, 'value' => $value, 'expires_at' => $expiresAt->format('Y-m-d H:i:s'), 'reason' => $reason,
+                'company_id' => $companyId, 'entitlement' => $key, 'value' => $value, 'expires_at' => $expiresAt->format('Y-m-d H:i:s'), 'reason' => $reason,
             ]);
             return $id;
         });
@@ -66,8 +66,10 @@ final class OverrideService
             if (!$override->isActiveAt($now)) {
                 throw new DomainError('override.already_ended', 'This exception has already ended.');
             }
-            $this->overrides->markEnded($id, $this->context->actorUserId(), $now);
-            $this->audit->record('override.ended', 'override', $id, ['company_id' => $override->companyId, 'key' => $override->key, 'reason' => $reason]);
+            if ($this->overrides->markEnded($id, $this->context->actorUserId(), $now) !== 1) {
+                throw new DomainError('override.already_ended', 'This exception has already ended.');
+            }
+            $this->audit->record('override.ended', 'override', $id, ['company_id' => $override->companyId, 'entitlement' => $override->key, 'reason' => $reason]);
         });
     }
 

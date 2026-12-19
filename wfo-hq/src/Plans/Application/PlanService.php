@@ -144,13 +144,19 @@ final class PlanService
         return $this->plans->findVersion($id);
     }
 
-    /** @param list<int> $ids @return array<int, PlanVersion> */
+    /**
+     * @param list<int> $ids
+     * @return array<int, PlanVersion>
+     */
     public function versionsByIds(array $ids): array
     {
         return $this->plans->versionsByIds($ids);
     }
 
-    /** Versions a new subscription may take now, with their plan, for the add-company form. @return list<array{plan: Plan, version: PlanVersion}> */
+    /**
+     * Versions a new subscription may take now, with their plan, for the add-company form.
+     * @return list<array{plan: Plan, version: PlanVersion}>
+     */
     public function selectableVersions(): array
     {
         $now = $this->clock->now();

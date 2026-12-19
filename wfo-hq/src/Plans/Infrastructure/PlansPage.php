@@ -165,8 +165,12 @@ final class PlansPage
             self::textRow($key, $key, $value($key, $source?->entitlements->get($key) ?? '0'), __('Whole number.', 'wfo-hq'));
         }
         echo '<tr><th>' . esc_html__('Features the company admin may turn on', 'wfo-hq') . '</th><td>';
+        $resubmitted = isset($old['features_submitted']) ? array_filter(explode(',', $old['features'] ?? '')) : null;
+        echo '<input type="hidden" name="features_submitted" value="1">';
         foreach (EntitlementCatalog::FEATURES as $feature) {
-            $checked = $source === null || $source->entitlements->get('feature.' . $feature) !== '0';
+            $checked = $resubmitted !== null
+                ? in_array($feature, $resubmitted, true)
+                : ($source === null || $source->entitlements->get('feature.' . $feature) !== '0');
             printf('<label style="display:inline-block;min-width:16em"><input type="checkbox" name="features[]" value="%s"%s> %s</label> ', esc_attr($feature), checked($checked, true, false), esc_html($feature));
         }
         echo '</td></tr></table>';
@@ -177,11 +181,11 @@ final class PlansPage
     /** @param array<string, string> $old */
     private function detailRows(array $old, ?Plan $plan): void
     {
-        self::textRow('name_en', __('English name', 'wfo-hq'), $old['name_en'] ?? ($plan?->nameEn ?? ''), '');
-        self::textRow('name_ar', __('Arabic name', 'wfo-hq'), $old['name_ar'] ?? ($plan?->nameAr ?? ''), '');
-        self::textRow('sort', __('Order', 'wfo-hq'), $old['sort'] ?? (string) ($plan?->sort ?? 0), '');
-        $public = isset($old['is_public']) ? $old['is_public'] === '1' : ($plan?->isPublic ?? false);
-        printf('<tr><th>%s</th><td><label><input type="checkbox" name="is_public" value="1"%s> %s</label></td></tr>', esc_html__('Public', 'wfo-hq'), checked($public, true, false), esc_html__('Shown to customers (later phases)', 'wfo-hq'));
+        self::textRow('name_en', __('English name', 'wfo-hq'), $old['name_en'] ?? ($plan !== null ? $plan->nameEn : ''), '');
+        self::textRow('name_ar', __('Arabic name', 'wfo-hq'), $old['name_ar'] ?? ($plan !== null ? $plan->nameAr : ''), '');
+        self::textRow('sort', __('Order', 'wfo-hq'), $old['sort'] ?? (string) ($plan !== null ? $plan->sort : 0), '');
+        $public = isset($old['is_public']) ? $old['is_public'] === '1' : ($plan !== null && $plan->isPublic);
+        printf('<tr><th>%s</th><td><input type="hidden" name="is_public" value="0"><label><input type="checkbox" name="is_public" value="1"%s> %s</label></td></tr>', esc_html__('Public', 'wfo-hq'), checked($public, true, false), esc_html__('Shown to customers (later phases)', 'wfo-hq'));
     }
 
     private static function textRow(string $name, string $label, string $value, string $help): void

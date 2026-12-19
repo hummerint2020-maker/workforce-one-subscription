@@ -134,7 +134,10 @@ final class WpdbPlanRepository implements PlanRepository
         }
     }
 
-    /** @param list<int> $ids @return array<int, array<string, string>> */
+    /**
+     * @param list<int> $ids
+     * @return array<int, array<string, string>>
+     */
     private function entitlementsOf(array $ids): array
     {
         if ($ids === []) {
@@ -149,7 +152,10 @@ final class WpdbPlanRepository implements PlanRepository
         return $out;
     }
 
-    /** @param list<array<string, string|null>> $rows @return list<PlanVersion> */
+    /**
+     * @param list<array<string, string|null>> $rows
+     * @return list<PlanVersion>
+     */
     private function hydrate(array $rows): array
     {
         $entitlements = $this->entitlementsOf(array_map(static fn (array $r): int => (int) $r['id'], $rows));
@@ -166,7 +172,10 @@ final class WpdbPlanRepository implements PlanRepository
         return new Plan((int) $row['id'], (string) $row['code'], (string) $row['name_ar'], (string) $row['name_en'], (bool) (int) $row['is_public'], (int) $row['sort']);
     }
 
-    /** @param array<string, string|null> $row @param array<string, string> $entitlements */
+    /**
+     * @param array<string, string|null> $row
+     * @param array<string, string> $entitlements
+     */
     private static function version(array $row, array $entitlements): PlanVersion
     {
         return new PlanVersion(

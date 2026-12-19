@@ -64,6 +64,7 @@ final class CompaniesPage
         $ids = array_map(static fn (Company $c): int => $c->id, $result['rows']);
         $subs = $this->subscriptions->liveForCompanies($ids);
         $versions = $this->plans->versionsByIds(array_values(array_map(static fn ($s): int => $s->planVersionId, $subs)));
+        /** @var array<int, \WfoHq\Plans\Domain\Plan> $plans */
         $plans = [];
         foreach ($this->plans->plans() as $plan) {
             $plans[$plan->id] = $plan;

@@ -10,7 +10,10 @@ enum CompanyStatus: string
     case Failed = 'failed';
     case Archived = 'archived';
 
-    /** Moves Ahmed may make by hand (provisioning moves them automatically from phase 7). @return list<self> */
+    /**
+     * Moves Ahmed may make by hand (provisioning moves them automatically from phase 7).
+     * @return list<self>
+     */
     public function manualTargets(): array
     {
         return match ($this) {

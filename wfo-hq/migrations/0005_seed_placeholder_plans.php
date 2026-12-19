@@ -37,6 +37,9 @@ return static function (Db $db): void {
             $sort
         );
         $planId = (int) $db->var('SELECT id FROM %i WHERE code = %s', $plans, $code);
+        if ($planId < 1) {
+            throw new \RuntimeException('Seed: plan ' . $code . ' could not be read back.');
+        }
         $db->exec(
             "INSERT IGNORE INTO %i (plan_id, version, price_monthly_minor, price_yearly_minor, currency, valid_from, created_at, updated_at)
              VALUES (%d, 1, 0, 0, 'EGP', UTC_TIMESTAMP(), UTC_TIMESTAMP(), UTC_TIMESTAMP())",
@@ -44,6 +47,9 @@ return static function (Db $db): void {
             $planId
         );
         $versionId = (int) $db->var('SELECT id FROM %i WHERE plan_id = %d AND version = 1', $versions, $planId);
+        if ($versionId < 1) {
+            throw new \RuntimeException('Seed: version 1 of ' . $code . ' could not be read back.');
+        }
         $rows = ['max_employees' => (string) $employees, 'max_daily_workers' => (string) $dailyWorkers];
         foreach ($features as $feature) {
             $rows['feature.' . $feature] = '1';

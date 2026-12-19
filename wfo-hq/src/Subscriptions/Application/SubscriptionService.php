@@ -101,7 +101,10 @@ final class SubscriptionService
         return $this->subscriptions->liveForCompany($companyId);
     }
 
-    /** @param list<int> $companyIds @return array<int, Subscription> */
+    /**
+     * @param list<int> $companyIds
+     * @return array<int, Subscription>
+     */
     public function liveForCompanies(array $companyIds): array
     {
         return $this->subscriptions->liveForCompanies($companyIds);

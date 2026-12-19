@@ -10,11 +10,22 @@ interface OverrideRepository
 
     public function find(int $id, bool $forUpdate = false): ?Override;
 
-    /** Not ended and not expired at $now. @return list<Override> */
+    /**
+     * Not ended and not expired at $now.
+     * @return list<Override>
+     */
     public function activeFor(int $companyId, \DateTimeImmutable $now): array;
 
-    /** Newest first, ended and expired ones included. @return list<Override> */
+    /**
+     * Newest first, ended and expired ones included.
+     * @return list<Override>
+     */
     public function recentFor(int $companyId, int $limit): array;
 
-    public function markEnded(int $id, int $endedBy, \DateTimeImmutable $now): void;
+    /**
+     * Ends it if it is not ended yet.
+     *
+     * @return int 1 when this call ended it, 0 when it was already ended
+     */
+    public function markEnded(int $id, int $endedBy, \DateTimeImmutable $now): int;
 }

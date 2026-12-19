@@ -14,7 +14,10 @@ interface SubscriptionRepository
 
     public function liveForCompany(int $companyId, bool $forUpdate = false): ?Subscription;
 
-    /** @param list<int> $companyIds @return array<int, Subscription> company id => live subscription */
+    /**
+     * @param list<int> $companyIds
+     * @return array<int, Subscription> company id => live subscription
+     */
     public function liveForCompanies(array $companyIds): array;
 
     public function updateStatus(int $id, SubscriptionStatus $status, ?\DateTimeImmutable $trialEndsAt, \DateTimeImmutable $now): void;

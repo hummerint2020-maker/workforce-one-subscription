@@ -49,9 +49,9 @@ final class WpdbOverrideRepository implements OverrideRepository
         return array_map([self::class, 'override'], $rows);
     }
 
-    public function markEnded(int $id, int $endedBy, \DateTimeImmutable $now): void
+    public function markEnded(int $id, int $endedBy, \DateTimeImmutable $now): int
     {
-        $this->db->exec('UPDATE %i SET ended_at = %s, ended_by = %d WHERE id = %d AND ended_at IS NULL', $this->db->table('company_overrides'), Dates::toDb($now), $endedBy, $id);
+        return $this->db->exec('UPDATE %i SET ended_at = %s, ended_by = %d WHERE id = %d AND ended_at IS NULL', $this->db->table('company_overrides'), Dates::toDb($now), $endedBy, $id);
     }
 
     /** @param array<string, string|null> $row */

@@ -38,7 +38,8 @@ final class PlansActions
     public function versionAdd(): void
     {
         $planId = $this->postedId('plan_id');
-        $back = Query::page(PlansModule::PAGE, ['plan' => $planId, 'action' => 'new-version']);
+        $from = $this->postedId('copied_from');
+        $back = Query::page(PlansModule::PAGE, ['plan' => $planId, 'action' => 'new-version'] + ($from > 0 ? ['from' => $from] : []));
         AdminAction::run('wfohq_version_add_' . $planId, function (Input $in) use ($planId): string {
             $copied = $in->int('copied_from');
             $this->plans->createVersion($planId, $in->minor('price_monthly'), $in->minor('price_yearly'), $in->text('currency'), self::validFrom($in), self::entitlements($in), $copied > 0 ? $copied : null);

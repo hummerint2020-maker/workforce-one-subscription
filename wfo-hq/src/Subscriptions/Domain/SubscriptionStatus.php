@@ -12,7 +12,10 @@ enum SubscriptionStatus: string
     case Suspended = 'suspended';
     case Cancelled = 'cancelled';
 
-    /** Statuses Ahmed may move to by hand in this phase (billing moves them automatically from phase 6). @return list<self> */
+    /**
+     * Statuses Ahmed may move to by hand in this phase (billing moves them automatically from phase 6).
+     * @return list<self>
+     */
     public function manualTargets(): array
     {
         return match ($this) {

@@ -37,10 +37,10 @@ final class Input
         return sanitize_email($this->text($name));
     }
 
+    /** A URL as typed (sanitized as text): the domain decides whether it is acceptable, so a wrong one gets a clear error. */
     public function url(string $name): string
     {
-        $value = $this->text($name);
-        return $value === '' ? '' : esc_url_raw($value, ['https']);
+        return $this->text($name);
     }
 
     public function int(string $name): int
@@ -88,13 +88,22 @@ final class Input
         return $out;
     }
 
-    /** The submitted text fields, to refill the form after an error. @return array<string, string> */
+    /**
+     * The submitted text fields, to refill the form after an error.
+     * @return array<string, string>
+     */
     public function old(): array
     {
         $old = [];
         foreach ($this->post as $key => $value) {
-            if (is_string($key) && is_scalar($value) && !str_starts_with($key, '_wp')) {
-                $old[$key] = sanitize_textarea_field((string) $value);
+            if (str_starts_with((string) $key, '_wp')) {
+                continue;
+            }
+            if (is_scalar($value)) {
+                $old[(string) $key] = sanitize_textarea_field((string) $value);
+            } elseif (is_array($value)) {
+                // A list of ticked boxes (name[]) comes back as one comma-separated value.
+                $old[(string) $key] = implode(',', $this->checked((string) $key));
             }
         }
         return $old;

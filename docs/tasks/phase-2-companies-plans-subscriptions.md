@@ -67,3 +67,9 @@ Feature list copied from the company plugin (drift: new features read as not con
 9. Seeded plans public? [No.] Unique contact email? [No.]
 10. Edit company details form? [Not in this phase.]
 11. Admin language? [English with `__()`.]
+
+## Where the code differs from this design
+
+- **Retiring a used version is allowed.** §B says retire refuses a used version; the code lets Ahmed retire it (new companies can no longer take it, companies already on it keep it). That is the purpose of retiring; refusing would leave old prices offered forever.
+- Lock order in add-company is companies → plan_versions → subscriptions (the version is claimed before the subscription row is inserted). Nothing takes them in the other order, so it cannot deadlock.
+- Review fixes: override audit entries name the entitlement under `entitlement` (a detail named `key` was redacted as a secret); a refused version or plan form keeps the ticked features and the public box; ending an exception audits only when that call ended it (no false second entry when add and end cross); B8 also reads grouped `use WfoHq\{…}`; B1 also refuses network, database, file and process functions; the seed throws if a row cannot be read back; a typed `http://` site address gets a clear error instead of being dropped.

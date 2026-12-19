@@ -14,7 +14,10 @@ final class EntitlementSet
     {
     }
 
-    /** For a new or edited version: every catalog key is required and nothing else is allowed. @param array<string, string> $values */
+    /**
+     * For a new or edited version: every catalog key is required and nothing else is allowed.
+     * @param array<string, string> $values
+     */
     public static function complete(array $values): self
     {
         $clean = [];
@@ -60,7 +63,10 @@ final class EntitlementSet
         return $this->values;
     }
 
-    /** @param array<string, string> $values @return array<string, string> */
+    /**
+     * @param array<string, string> $values
+     * @return array<string, string>
+     */
     private static function ordered(array $values): array
     {
         $out = [];
