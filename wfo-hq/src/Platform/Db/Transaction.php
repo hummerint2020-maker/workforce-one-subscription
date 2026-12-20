@@ -13,4 +13,7 @@ interface Transaction
      * @return T
      */
     public function run(callable $work): mixed;
+
+    /** True while run() is executing: code that must share its caller's transaction checks this. */
+    public function inTransaction(): bool;
 }

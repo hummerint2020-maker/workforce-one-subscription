@@ -1,0 +1,77 @@
+<?php
+
+namespace WfoHq\Companies\Application;
+
+use WfoHq\Companies\Domain\Company;
+use WfoHq\Companies\Domain\CompanyStatus;
+use WfoHq\Companies\Domain\NewCompany;
+use WfoHq\Platform\Audit\Audit;
+use WfoHq\Platform\Clock\Clock;
+use WfoHq\Platform\Db\Transaction;
+use WfoHq\Platform\Errors\DomainError;
+use WfoHq\Platform\Support\Reason;
+use WfoHq\Subscriptions\Application\SubscriptionService;
+
+final class CompanyService
+{
+    public const PER_PAGE = 20;
+
+    public function __construct(
+        private readonly CompanyRepository $companies,
+        private readonly SubscriptionService $subscriptions,
+        private readonly Transaction $transaction,
+        private readonly Audit $audit,
+        private readonly Clock $clock,
+    ) {
+    }
+
+    /** Adds a company (pending) with its pending_setup subscription, all or nothing. */
+    public function add(NewCompany $company, int $planVersionId, string $cycle): int
+    {
+        return $this->transaction->run(function () use ($company, $planVersionId, $cycle): int {
+            if ($this->companies->slugExists($company->slug)) {
+                throw new DomainError('company.slug_taken', 'Another company already uses the slug ' . $company->slug . '.');
+            }
+            $id = $this->companies->insert($company, $this->clock->now());
+            $this->audit->record('company.created', 'company', $id, [
+                'slug' => $company->slug, 'name' => $company->name, 'plan_version_id' => $planVersionId, 'billing_cycle' => $cycle,
+            ]);
+            $this->subscriptions->openForNewCompany($id, $planVersionId, $cycle);
+            return $id;
+        });
+    }
+
+    public function changeStatus(int $id, string $to, string $reason, string $siteUrl = ''): void
+    {
+        $target = CompanyStatus::tryFrom($to);
+        if ($target === null) {
+            throw new DomainError('company.status_invalid', 'Pick a company status.');
+        }
+        $reason = Reason::check($reason);
+        $this->transaction->run(function () use ($id, $target, $reason, $siteUrl): void {
+            $company = $this->companies->find($id, true); // lock order: company, then its subscription
+            if ($company === null) {
+                throw new DomainError('company.not_found', 'That company does not exist.');
+            }
+            $url = $company->assertCanMoveTo($target, $siteUrl);
+            if ($target === CompanyStatus::Archived) {
+                $this->subscriptions->closeForArchivedCompany($id, $reason);
+            }
+            $this->companies->updateStatus($id, $target, $url, $this->clock->now());
+            $this->audit->record('company.status_changed', 'company', $id, [
+                'from' => $company->status->value, 'to' => $target->value, 'reason' => $reason,
+            ] + ($url !== $company->siteUrl ? ['site_url' => $url] : []));
+        });
+    }
+
+    public function get(int $id): ?Company
+    {
+        return $this->companies->find($id);
+    }
+
+    /** @return array{rows: list<Company>, total: int} */
+    public function page(string $status, string $search, int $page): array
+    {
+        return $this->companies->page(CompanyStatus::tryFrom($status), trim($search), max(1, $page), self::PER_PAGE);
+    }
+}

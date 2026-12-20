@@ -55,6 +55,12 @@ final class Db implements Connection
         }
     }
 
+    /** Escapes % and _ for a LIKE pattern (the value still goes through prepare()). */
+    public function escLike(string $text): string
+    {
+        return $this->wpdb->esc_like($text);
+    }
+
     public function charsetCollate(): string
     {
         return $this->wpdb->get_charset_collate();

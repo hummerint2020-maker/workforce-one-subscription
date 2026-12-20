@@ -2,6 +2,12 @@
 
 namespace WfoHq;
 
+use WfoHq\Companies\Application\CompanyService;
+use WfoHq\Companies\Infrastructure\CompaniesModule;
+use WfoHq\Companies\Infrastructure\WpdbCompanyRepository;
+use WfoHq\Plans\Application\PlanService;
+use WfoHq\Plans\Infrastructure\PlansModule;
+use WfoHq\Plans\Infrastructure\WpdbPlanRepository;
 use WfoHq\Platform\Admin\Menu;
 use WfoHq\Platform\Admin\Notices;
 use WfoHq\Platform\Audit\Audit;
@@ -16,6 +22,12 @@ use WfoHq\Platform\Db\Transaction;
 use WfoHq\Platform\Migrations\Migrations;
 use WfoHq\Platform\Migrations\Runner;
 use WfoHq\Platform\Security\Capabilities;
+use WfoHq\Subscriptions\Application\EntitlementsService;
+use WfoHq\Subscriptions\Application\OverrideService;
+use WfoHq\Subscriptions\Application\SubscriptionService;
+use WfoHq\Subscriptions\Infrastructure\SubscriptionsModule;
+use WfoHq\Subscriptions\Infrastructure\WpdbOverrideRepository;
+use WfoHq\Subscriptions\Infrastructure\WpdbSubscriptionRepository;
 
 /**
  * The composition root: the only place that builds services and registers hooks.
@@ -29,6 +41,11 @@ final class Plugin
     private ?Clock $clock = null;
     private ?Transaction $transaction = null;
     private ?Audit $audit = null;
+    private ?PlanService $plans = null;
+    private ?SubscriptionService $subscriptions = null;
+    private ?OverrideService $overrides = null;
+    private ?EntitlementsService $entitlements = null;
+    private ?CompanyService $companies = null;
 
     public static function instance(): self
     {
@@ -41,6 +58,10 @@ final class Plugin
         add_action('plugins_loaded', [$plugin, 'maybeMigrate']);
         add_action('admin_menu', [Menu::class, 'register']);
         add_action('admin_notices', [Notices::class, 'render']);
+        // Modules, in dependency order: Plans <- Subscriptions <- Companies.
+        PlansModule::register($plugin);
+        SubscriptionsModule::register($plugin);
+        CompaniesModule::register($plugin);
     }
 
     /** Activation hook. */
@@ -95,6 +116,31 @@ final class Plugin
     public function audit(): Audit
     {
         return $this->audit ??= new Audit(new WpdbAuditStore($this->db()), $this->clock(), new WpRequestContext());
+    }
+
+    public function plans(): PlanService
+    {
+        return $this->plans ??= new PlanService(new WpdbPlanRepository($this->db()), $this->transaction(), $this->audit(), $this->clock());
+    }
+
+    public function subscriptions(): SubscriptionService
+    {
+        return $this->subscriptions ??= new SubscriptionService(new WpdbSubscriptionRepository($this->db()), $this->plans(), $this->transaction(), $this->audit(), $this->clock());
+    }
+
+    public function overrides(): OverrideService
+    {
+        return $this->overrides ??= new OverrideService(new WpdbOverrideRepository($this->db()), new WpdbSubscriptionRepository($this->db()), $this->transaction(), $this->audit(), $this->clock(), new WpRequestContext());
+    }
+
+    public function entitlements(): EntitlementsService
+    {
+        return $this->entitlements ??= new EntitlementsService(new WpdbSubscriptionRepository($this->db()), new WpdbOverrideRepository($this->db()), $this->plans(), $this->clock());
+    }
+
+    public function companies(): CompanyService
+    {
+        return $this->companies ??= new CompanyService(new WpdbCompanyRepository($this->db()), $this->subscriptions(), $this->transaction(), $this->audit(), $this->clock());
     }
 
     public function runner(): Runner

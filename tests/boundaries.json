@@ -1,8 +1,34 @@
 {
-  "_doc": "Who owns each HQ table (PLAN.md, المعمارية). A table name may appear only in its owner's folder and in wfo-hq/migrations/. Public REST routes (no capability check) must be listed here.",
-  "modules": ["Plans", "Companies", "Subscriptions", "Billing", "Licensing", "Provisioning"],
+  "_doc": "Who owns each HQ table and which modules each module may use (PLAN.md, المعمارية). A table name may appear only in its owner's folder and in wfo-hq/migrations/. A module may use another module's classes only if it is listed in its depends (never its Infrastructure: B3). Public REST routes (no capability check) must be listed here.",
+  "modules": [
+    "Plans",
+    "Companies",
+    "Subscriptions",
+    "Billing",
+    "Licensing",
+    "Provisioning"
+  ],
   "tables": {
-    "audit_log": "Platform/Audit"
+    "audit_log": "Platform/Audit",
+    "plans": "Plans",
+    "plan_versions": "Plans",
+    "plan_entitlements": "Plans",
+    "companies": "Companies",
+    "subscriptions": "Subscriptions",
+    "company_overrides": "Subscriptions"
   },
-  "public_routes": []
+  "public_routes": [],
+  "depends": {
+    "Plans": [],
+    "Subscriptions": [
+      "Plans"
+    ],
+    "Companies": [
+      "Subscriptions",
+      "Plans"
+    ],
+    "Billing": [],
+    "Licensing": [],
+    "Provisioning": []
+  }
 }
