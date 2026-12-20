@@ -73,3 +73,43 @@ function wfohq_error_code(callable $fn): string
     $e = wfohq_throws($fn);
     return $e instanceof \WfoHq\Platform\Errors\DomainError ? $e->errorCode : ($e !== null ? get_class($e) . ': ' . $e->getMessage() : '');
 }
+
+/**
+ * A licence check through the REST server (as a company site would send it).
+ *
+ * @param array<string, mixed>|string $body
+ */
+function wfohq_licence_request(?string $authorization, array|string $body, string $ip = '203.0.113.10', bool $https = true): \WP_REST_Response
+{
+    $_SERVER['REMOTE_ADDR'] = $ip;
+    if ($https) {
+        $_SERVER['HTTPS'] = 'on';
+    } else {
+        unset($_SERVER['HTTPS']);
+    }
+    $request = new \WP_REST_Request('POST', '/wfo-hq/v1/license/check');
+    if ($authorization !== null) {
+        $request->set_header('Authorization', $authorization);
+    }
+    $request->set_header('Content-Type', 'application/json');
+    $request->set_body(is_string($body) ? $body : (string) wp_json_encode($body));
+    $response = rest_ensure_response(rest_do_request($request));
+    unset($_SERVER['HTTPS']);
+    return $response;
+}
+
+/** A check body for $site with a fresh nonce. @return array<string, mixed> */
+function wfohq_licence_body(string $site, string $applied = 'none'): array
+{
+    return ['site' => $site, 'nonce' => \WfoHq\Licensing\Domain\Base64Url::encode(random_bytes(16)), 'plugin_version' => '3.31.196', 'employees' => 7, 'daily_workers' => 2, 'mode_applied' => $applied, 'wp' => '6.9', 'php' => PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION];
+}
+
+/** The registered public keys, kid => raw bytes. @return array<string, string> */
+function wfohq_public_keys(): array
+{
+    $keys = [];
+    foreach (\WfoHq\Plugin::instance()->signingKeys()->all() as $key) {
+        $keys[$key->kid] = (string) \WfoHq\Licensing\Domain\Base64Url::decode($key->publicKey);
+    }
+    return $keys;
+}

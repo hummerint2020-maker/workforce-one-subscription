@@ -15,9 +15,15 @@
     "plan_entitlements": "Plans",
     "companies": "Companies",
     "subscriptions": "Subscriptions",
-    "company_overrides": "Subscriptions"
+    "company_overrides": "Subscriptions",
+    "signing_keys": "Licensing",
+    "licences": "Licensing",
+    "checkins": "Licensing",
+    "rate_hits": "Platform/RateLimit"
   },
-  "public_routes": [],
+  "public_routes": [
+    "/license/check"
+  ],
   "depends": {
     "Plans": [],
     "Subscriptions": [
@@ -28,7 +34,11 @@
       "Plans"
     ],
     "Billing": [],
-    "Licensing": [],
+    "Licensing": [
+      "Companies",
+      "Subscriptions",
+      "Plans"
+    ],
     "Provisioning": []
   }
 }

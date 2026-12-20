@@ -33,20 +33,44 @@ final class AdminAction
         try {
             Flash::set('success', $work($input));
             $target = $backOnSuccess ?? $back;
-        } catch (DomainError $e) {
-            Flash::set('error', $e->getMessage(), $input->old());
-            $target = $back;
-        } catch (CommitUncertain $e) {
-            error_log('Workforce One HQ: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-            Flash::set('error', __('Saving could not be confirmed. Reload the page and check whether the change was saved before trying again.', 'wfo-hq'), $input->old());
-            $target = $back;
-        } catch (StorageError $e) {
-            error_log('Workforce One HQ: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-            Flash::set('error', __('The database refused the change; nothing was saved.', 'wfo-hq'), $input->old());
+        } catch (DomainError | CommitUncertain | StorageError $e) {
+            self::fail($e, $input);
             $target = $back;
         }
         wp_safe_redirect($target);
         exit;
+    }
+
+    /**
+     * Like run(), but a success renders a page in this response instead of redirecting: for something shown once
+     * (a new licence key) that must never be stored to survive a redirect. Errors redirect back as in run().
+     *
+     * @param callable(Input): (callable(): void) $work does the operation and returns the page renderer
+     */
+    public static function runAndShow(string $nonceAction, callable $work, string $back): void
+    {
+        $input = self::guard($nonceAction);
+        try {
+            $render = $work($input);
+        } catch (DomainError | CommitUncertain | StorageError $e) {
+            self::fail($e, $input);
+            wp_safe_redirect($back);
+            exit;
+        }
+        $render();
+        exit;
+    }
+
+    private static function fail(DomainError|CommitUncertain|StorageError $e, Input $input): void
+    {
+        if ($e instanceof DomainError) {
+            Flash::set('error', $e->getMessage(), $input->old());
+            return;
+        }
+        error_log('Workforce One HQ: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+        Flash::set('error', $e instanceof CommitUncertain
+            ? __('Saving could not be confirmed. Reload the page and check whether the change was saved before trying again.', 'wfo-hq')
+            : __('The database refused the change; nothing was saved.', 'wfo-hq'), $input->old());
     }
 
     public static function field(string $nonceAction, string $action): void
