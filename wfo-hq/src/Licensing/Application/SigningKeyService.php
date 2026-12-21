@@ -31,6 +31,11 @@ final class SigningKeyService
             if ($this->keys->find($kid) !== null) {
                 throw new DomainError('signing_key.exists', 'The key id ' . $kid . ' is already used.');
             }
+            foreach ($this->keys->all() as $existing) {
+                if ($existing->publicKey === $publicKey) {
+                    throw new DomainError('signing_key.exists', 'That public key is already registered as ' . $existing->kid . '.');
+                }
+            }
             $now = $this->clock->now();
             $this->keys->insert($kid, $publicKey, $now);
             $this->audit->record('signing_key.created', 'signing_key', $kid, ['kid' => $kid, 'fingerprint' => SigningKey::fingerprintOf($publicKey)]);
