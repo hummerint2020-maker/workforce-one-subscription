@@ -34,6 +34,12 @@ final class CheckService
     ) {
     }
 
+    /** True when this key belongs to an active licence (the endpoint uses it to tell failures apart). */
+    public function isActive(LicenceKey $key): bool
+    {
+        return $this->licences->activeByHash($key->hash()) !== null;
+    }
+
     /**
      * @param array<array-key, mixed> $body the decoded JSON body
      * @throws CheckRefused|SigningUnavailable
@@ -62,7 +68,11 @@ final class CheckService
             throw new CheckRefused('site_mismatch', 403, 'This licence key belongs to another site.');
         }
 
-        return $this->transaction->run(function () use ($licence, $company, $request, $ip, $now, $kid): CheckResult {
+        return $this->transaction->run(function () use ($licence, $key, $company, $request, $ip, $now, $kid): CheckResult {
+            // Locked and read again: a rotate or revoke that committed since the lookup wins, and waits for no token.
+            if (!$this->licences->lockActive($licence->id, $key->hash())) {
+                throw new CheckRefused('unauthorized', 401, 'Unauthorized.');
+            }
             $site = $this->bindOrCompare($licence, SiteHost::fromUrl($company->siteUrl), $request->site, $now);
             $resolved = $this->states->forCompany($company, $now);
             $state = $resolved['state'];

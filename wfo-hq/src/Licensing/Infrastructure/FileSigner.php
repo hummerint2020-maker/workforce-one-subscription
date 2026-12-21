@@ -18,14 +18,15 @@ final class FileSigner implements Signer
     private ?array $key = null;
     private ?SigningUnavailable $failure = null;
 
-    public function __construct(private readonly SigningKeyRepository $keys, private readonly ?string $path, private readonly string $wordpressDir)
+    /** @param list<string> $wordpressDirs the WordPress folder and wp-content (which may sit elsewhere) */
+    public function __construct(private readonly SigningKeyRepository $keys, private readonly ?string $path, private readonly array $wordpressDirs)
     {
     }
 
     public static function fromConfig(SigningKeyRepository $keys): self
     {
         $path = defined('WFOHQ_SIGNING_KEY_FILE') ? constant('WFOHQ_SIGNING_KEY_FILE') : null;
-        return new self($keys, is_string($path) && $path !== '' ? $path : null, ABSPATH);
+        return new self($keys, is_string($path) && $path !== '' ? $path : null, [ABSPATH, WP_CONTENT_DIR]);
     }
 
     public function kid(): string
@@ -83,8 +84,10 @@ final class FileSigner implements Signer
         if ($real === false || !is_file($real) || !is_readable($real)) {
             throw new SigningUnavailable('unreadable', 'The signing key file cannot be read.');
         }
-        if (KeyFile::isInside($real, $this->wordpressDir)) {
-            throw new SigningUnavailable('inside_wordpress', 'The signing key file is inside the WordPress folder; move it outside.');
+        foreach ($this->wordpressDirs as $dir) {
+            if (KeyFile::isInside($real, $dir)) {
+                throw new SigningUnavailable('inside_wordpress', 'The signing key file is inside the WordPress folder; move it outside.');
+            }
         }
         $perms = fileperms($real);
         if ($perms === false || ($perms & 0077) !== 0) {
@@ -102,8 +105,13 @@ final class FileSigner implements Signer
         if ($registered->isRetired()) {
             throw new SigningUnavailable('retired', 'The key ' . $parsed['kid'] . ' is retired.');
         }
-        $public = Base64Url::encode(sodium_crypto_sign_publickey_from_secretkey($parsed['secret']));
-        if (!hash_equals($registered->publicKey, $public)) {
+        // The secret's second half only repeats the public key: rebuild the pair from the seed (the first half), so a
+        // damaged or swapped seed is refused here instead of signing tokens that no site accepts.
+        $rebuilt = sodium_crypto_sign_seed_keypair(substr($parsed['secret'], 0, SODIUM_CRYPTO_SIGN_SEEDBYTES));
+        $public = Base64Url::encode(sodium_crypto_sign_publickey($rebuilt));
+        $matches = hash_equals($registered->publicKey, $public) && hash_equals(sodium_crypto_sign_secretkey($rebuilt), $parsed['secret']);
+        sodium_memzero($rebuilt);
+        if (!$matches) {
             throw new SigningUnavailable('mismatch', 'The signing key file does not match the public key registered for ' . $parsed['kid'] . '.');
         }
         return $parsed;

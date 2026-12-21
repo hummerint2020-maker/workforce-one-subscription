@@ -23,7 +23,7 @@ $write = static function (string $name, string $contents, int $mode = 0400) use 
     chmod($path, $mode);
     return $path;
 };
-$reason = static fn (?string $path, ?string $wordpress = null): string => (string) (new FileSigner($repo, $path, $wordpress ?? ABSPATH))->problem()?->reason;
+$reason = static fn (?string $path, ?string $wordpress = null): string => (string) (new FileSigner($repo, $path, [$wordpress ?? ABSPATH]))->problem()?->reason;
 
 // A second key registered for these tests.
 $pair = sodium_crypto_sign_keypair();
@@ -37,16 +37,18 @@ wfohq_same('signing_key.exists', wfohq_error_code(static fn () => $service->regi
 
 $good = $write('good.key', KeyFile::line($kid, sodium_crypto_sign_secretkey($pair)));
 wfohq_same('', $reason($good), 'a good file signs');
-$signer = new FileSigner($repo, $good, ABSPATH);
+$signer = new FileSigner($repo, $good, [ABSPATH]);
 wfohq_check(sodium_crypto_sign_verify_detached($signer->sign('hello'), 'hello', sodium_crypto_sign_publickey($pair)), 'and the signature verifies');
 wfohq_same('not_configured', $reason(null), 'no constant: not_configured');
 wfohq_same('relative_path', $reason('keys/hq.key'), 'a relative path is refused');
 wfohq_same('unreadable', $reason($dir . '/missing.key'), 'a missing file is refused');
 wfohq_same('permissions', $reason($write('open.key', KeyFile::line($kid, sodium_crypto_sign_secretkey($pair)), 0644)), 'a file others can read is refused');
-wfohq_same('inside_wordpress', $reason($good, $dir), 'a file inside the WordPress folder is refused');
+wfohq_same('inside_wordpress', $reason($good, $dir), 'a file inside the WordPress folder (or wp-content) is refused');
 wfohq_same('malformed', $reason($write('bad.key', "wfohq-ed25519-v1 {$kid} nonsense\n")), 'a malformed file is refused');
 $stranger = sodium_crypto_sign_keypair();
 wfohq_same('unknown_kid', $reason($write('stranger.key', KeyFile::line('zz' . substr($kid, 2), sodium_crypto_sign_secretkey($stranger)))), 'an unregistered kid is refused');
+$forged = substr(sodium_crypto_sign_secretkey($stranger), 0, 32) . sodium_crypto_sign_publickey($pair);
+wfohq_same('mismatch', $reason($write('forged.key', KeyFile::line($kid, $forged))), 'another seed followed by the registered public key is refused (the pair is rebuilt from the seed)');
 wfohq_same('mismatch', $reason($write('swapped.key', KeyFile::line($kid, sodium_crypto_sign_secretkey($stranger)))), 'a secret that does not match the registered public key is refused');
 
 wfohq_same('signing_key.in_use', wfohq_error_code(static fn () => $service->retire($kid, 'rotation done', $kid)), 'the key in use cannot be retired');

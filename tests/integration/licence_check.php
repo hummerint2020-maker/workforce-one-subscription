@@ -84,8 +84,9 @@ $other = wfohq_new_company('chk2')[0];
 $revokedKey = $plugin->licences()->issue($other, 'to revoke');
 $plugin->licences()->revoke($other, substr($revokedKey, 0, 8), 'revoked for the test');
 $answers = [];
+$failIp = sprintf('2001:db8:%x:%x::2', random_int(1, 0xffff), random_int(1, 0xfffe)); // its own /64 each run
 foreach (['unknown' => 'Bearer ' . Base64Url::encode(random_bytes(32)), 'revoked' => 'Bearer ' . $revokedKey, 'malformed' => 'Bearer abc', 'basic' => 'Basic dXNlcjpwYXNz', 'missing' => null] as $case => $header) {
-    $r = wfohq_licence_request($header, wfohq_licence_body($site), '198.51.100.2');
+    $r = wfohq_licence_request($header, wfohq_licence_body($site), $failIp);
     $answers[$case] = $r->get_status() . ' ' . wp_json_encode($r->get_data()) . ' ' . ($r->get_headers()['WWW-Authenticate'] ?? '');
 }
 wfohq_same(['401 {"code":"unauthorized","message":"Unauthorized.","data":{"status":401}} Bearer'], array_values(array_unique($answers)), 'unknown, revoked, malformed, wrong scheme and missing keys get the same 401');
@@ -95,10 +96,18 @@ $bad = wfohq_licence_body($site);
 $bad['employees'] = '7';
 $r = wfohq_licence_request($auth, $bad, '198.51.100.3');
 wfohq_same([400, 'request_invalid'], [$r->get_status(), $r->get_data()['code'] ?? null], 'a bad field gets 400 request_invalid');
-wfohq_same(400, wfohq_licence_request($auth, 'not json', '198.51.100.3')->get_status(), 'a body that is not JSON gets 400');
-wfohq_same(400, wfohq_licence_request($auth, str_repeat(' ', 2049), '198.51.100.3')->get_status(), 'a body over 2 KB gets 400');
-$r = wfohq_licence_request($auth, wfohq_licence_body($site), '198.51.100.3', false);
-wfohq_same([403, 'https_required'], [$r->get_status(), $r->get_data()['code'] ?? null], 'plain HTTP gets 403 https_required');
+$r = wfohq_licence_request($auth, 'not json', '198.51.100.3');
+wfohq_same([400, 'rest_invalid_json'], [$r->get_status(), $r->get_data()['code'] ?? null], 'a body that is not JSON gets 400 (from WordPress, before the check runs)');
+$big = wfohq_licence_body($site);
+$big['padding'] = str_repeat('x', 2048);
+$r = wfohq_licence_request($auth, $big, '198.51.100.3');
+wfohq_same([400, 'request_invalid', 'The request body is too large.'], [$r->get_status(), $r->get_data()['code'] ?? null, $r->get_data()['message'] ?? null], 'valid JSON over 2 KB gets 400 request_invalid');
+if (defined('WFOHQ_LICENCE_ALLOW_HTTP')) {
+    wfohq_check(false, 'WFOHQ_LICENCE_ALLOW_HTTP must not be set while the integration tests run');
+} else {
+    $r = wfohq_licence_request($auth, wfohq_licence_body($site), '198.51.100.3', false);
+    wfohq_same([403, 'https_required'], [$r->get_status(), $r->get_data()['code'] ?? null], 'plain HTTP gets 403 https_required');
+}
 update_option(Migrations::VERSION_OPTION, Migrations::LATEST - 1);
 $r = wfohq_licence_request($auth, wfohq_licence_body($site), '198.51.100.3');
 update_option(Migrations::VERSION_OPTION, Migrations::LATEST);
@@ -156,23 +165,37 @@ for ($i = 0; $i < 13; $i++) {
 wfohq_same(array_merge(array_fill(0, 12, 200), [429]), $codes, 'one key: 12 checks in 10 minutes, then 429');
 wfohq_same('600', $call($rateKey, wfohq_licence_body('rate.example.com'), '192.0.2.10')->get_headers()['Retry-After'] ?? null, 'with Retry-After');
 
+// A /64 of its own for each run (an earlier run in the same hour must not count).
+$net = sprintf('2001:db8:%x:%x', random_int(1, 0xffff), random_int(1, 0xfffe));
 $fails = [];
 for ($i = 0; $i < 20; $i++) {
-    $fails[] = $call('Bearer ' . Base64Url::encode(random_bytes(32)), wfohq_licence_body('x.example.com'), $i % 2 === 0 ? '2001:db8:1:2::1' : '2001:db8:1:2:ffff::9')->get_status();
+    $fails[] = $call('Bearer ' . Base64Url::encode(random_bytes(32)), wfohq_licence_body('x.example.com'), $i % 2 === 0 ? $net . '::1' : $net . ':ffff::9')->get_status();
 }
 wfohq_same(array_fill(0, 20, 401), $fails, '20 wrong keys from one IPv6 /64 get 401');
-wfohq_same(429, $call('Bearer ' . $key, wfohq_licence_body($site), '2001:db8:1:2::abcd')->get_status(), 'then even a good key from that /64 waits (429)');
-wfohq_same(401, $call('Bearer ' . Base64Url::encode(random_bytes(32)), wfohq_licence_body('x.example.com'), '2001:db8:1:3::1')->get_status(), 'the next /64 is not affected');
+wfohq_same(429, $call('Bearer ' . Base64Url::encode(random_bytes(32)), wfohq_licence_body('x.example.com'), $net . '::abcd')->get_status(), 'the 21st wrong key from that /64 gets 429');
+wfohq_same(429, $call('Bearer abc', '{}', $net . '::abcd')->get_status(), 'so does a malformed key');
+$hitsBefore = (int) $wpdb->get_var("SELECT COALESCE(SUM(hits), 0) FROM {$p}rate_hits"); // phpcs:ignore
+$call('Bearer ' . Base64Url::encode(random_bytes(32)), '{}', $net . '::abcd');
+wfohq_same($hitsBefore, (int) $wpdb->get_var("SELECT COALESCE(SUM(hits), 0) FROM {$p}rate_hits"), 'a refused IP writes nothing more'); // phpcs:ignore
+wfohq_same(200, $call('Bearer ' . $key, wfohq_licence_body($site), $net . '::abcd')->get_status(), 'a good key from that /64 still works (sites share one server address)');
+wfohq_same(401, $call('Bearer ' . Base64Url::encode(random_bytes(32)), wfohq_licence_body('x.example.com'), '2001:db8:0:ffff::1')->get_status(), 'the next /64 is not affected');
+$clock->set($clock->now()->modify('+61 minutes')->format('Y-m-d H:i:s'));
+wfohq_same(401, $call('Bearer abc', '{}', $net . '::1')->get_status(), 'an hour later the /64 may try again');
 
-$flood = [];
-for ($i = 0; $i < 121; $i++) {
-    $flood[] = $call(null, '{}', '192.0.2.99')->get_status();
-}
-wfohq_same([401, 429], array_values(array_unique($flood)), 'one IP: 120 requests in 10 minutes, then 429');
-wfohq_same(429, end($flood), 'the 121st is refused');
-$clock->set($clock->now()->modify('+11 minutes')->format('Y-m-d H:i:s'));
-wfohq_same(401, $call(null, '{}', '192.0.2.99')->get_status(), 'the next window starts afresh');
-$raw = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$p}rate_hits WHERE bucket LIKE '%192.0.2%' OR bucket LIKE '%2001:db8%'"); // phpcs:ignore
+$_SERVER['REMOTE_ADDR'] = '::ffff:192.0.2.7';
+$mapped = LicenceCheckController::clientIp();
+$_SERVER['REMOTE_ADDR'] = '::ffff:198.51.100.7';
+wfohq_same(['192.0.2.7', '192.0.2.7', '198.51.100.7'], [$mapped['address'], $mapped['group'], LicenceCheckController::clientIp()['group']], 'IPv4 clients seen as ::ffff:a.b.c.d count as their own IPv4 address');
+
+// A rotate or revoke that commits while a check runs wins: the check re-reads the row under lock.
+$repo = new \WfoHq\Licensing\Infrastructure\WpdbLicenceRepository($plugin->db());
+$rateLicence = $plugin->licences()->forCompany($limited);
+$rateHash = \WfoHq\Licensing\Domain\LicenceKey::parseBearer($rateKey)?->hash();
+wfohq_same(true, $plugin->transaction()->run(static fn (): bool => $repo->lockActive((int) $rateLicence?->id, (string) $rateHash)), 'the current key passes the locked re-read');
+$plugin->licences()->rotate($limited, (string) $rateLicence?->keyPrefix, 'rotated during a check');
+wfohq_same(false, $plugin->transaction()->run(static fn (): bool => $repo->lockActive((int) $rateLicence?->id, (string) $rateHash)), 'the old key fails it after a rotate');
+
+$raw = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$p}rate_hits WHERE bucket LIKE '%192.0.2%' OR bucket LIKE '%2001%' OR bucket LIKE '%db8%'"); // phpcs:ignore
 wfohq_same(0, $raw, 'rate buckets hold hashes, not addresses');
 
 unset($_SERVER['REMOTE_ADDR']);

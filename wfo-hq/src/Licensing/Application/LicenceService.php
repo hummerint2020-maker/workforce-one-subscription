@@ -39,7 +39,7 @@ final class LicenceService
             $this->usableCompany($companyId);
             $existing = $this->licences->forCompany($companyId, true);
             if ($existing !== null && $existing->isActive()) {
-                throw new DomainError('licence.exists', 'This company already has a licence key. Rotate it to get a new one.');
+                throw new DomainError('licence.exists', 'This company already has a licence key. If you just pressed the button twice, the key from the first press was not shown: make a new key.');
             }
             $key = $this->newKey();
             $now = $this->clock->now();
@@ -129,7 +129,7 @@ final class LicenceService
             throw new DomainError('licence.not_found', 'This company has no active licence key.');
         }
         if (!hash_equals($licence->keyPrefix, $expectedPrefix)) {
-            throw new DomainError('licence.changed_meanwhile', 'The licence key changed since this page was opened (another tab, or the form was sent twice). Nothing was done; check the page again.');
+            throw new DomainError('licence.changed_meanwhile', 'The licence key changed since this page was opened (another tab, or the form was sent twice). Nothing was done. If the form was sent twice, the new key was not shown: make a new key again.');
         }
         return $licence;
     }

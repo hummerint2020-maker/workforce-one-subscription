@@ -106,12 +106,15 @@ jobs:
           if wp wfo-hq signing-key create --file=/tmp/wfohq-keys/hq.key --path="$WP"; then echo "an existing key file was overwritten"; exit 1; fi
           if wp wfo-hq signing-key create --file="$WP/hq.key" --path="$WP"; then echo "a key file inside WordPress was accepted"; exit 1; fi
           wp config set WFOHQ_SIGNING_KEY_FILE /tmp/wfohq-keys/hq.key --path="$WP"
-          wp config set WFOHQ_LICENCE_ALLOW_HTTP true --raw --path="$WP"
           wp wfo-hq signing-key list --path="$WP"
       - name: Integration tests
         run: wp eval-file tests/integration/run.php --path="$WP"
       - name: A real HTTP licence check, verified by tools/verify-licence.php
-        run: PORT=8080 bash tests/http_check.sh
+        run: |
+          # PHP's built-in server speaks plain HTTP; this switch exists for tests only.
+          wp config set WFOHQ_LICENCE_ALLOW_HTTP true --raw --path="$WP"
+          PORT=8080 bash tests/http_check.sh
+          wp config delete WFOHQ_LICENCE_ALLOW_HTTP --path="$WP"
       - name: Another admin deactivates and activates again (nothing runs twice, and they get no HQ access)
         run: |
           wp plugin deactivate wfo-hq --path="$WP"

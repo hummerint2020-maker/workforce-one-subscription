@@ -32,33 +32,39 @@ final class SigningKeyCommand
      */
     public function create(array $args, array $assoc): void
     {
+        try {
+            $this->createKey($assoc);
+        } catch (\RuntimeException $e) {
+            \WP_CLI::error($e->getMessage());
+        }
+    }
+
+    /** @param array<string, string> $assoc */
+    private function createKey(array $assoc): void
+    {
         if (!function_exists('sodium_crypto_sign_keypair')) {
-            \WP_CLI::error('PHP has no sodium extension.');
+            throw new \RuntimeException('PHP has no sodium extension.');
         }
         $file = (string) ($assoc['file'] ?? '');
         if ($file === '' || !str_starts_with($file, '/')) {
-            \WP_CLI::error('--file must be an absolute path.');
+            throw new \RuntimeException('--file must be an absolute path.');
         }
         $dir = realpath(dirname($file));
         if ($dir === false || !is_dir($dir) || !is_writable($dir)) {
-            \WP_CLI::error('The folder of --file does not exist or cannot be written.');
+            throw new \RuntimeException('The folder of --file does not exist or cannot be written.');
         }
         $target = $dir . '/' . basename($file);
         foreach ([ABSPATH, WP_CONTENT_DIR] as $wordpress) {
             if (KeyFile::isInside($target, $wordpress)) {
-                \WP_CLI::error('The key file must be outside the WordPress folder.');
+                throw new \RuntimeException('The key file must be outside the WordPress folder.');
             }
         }
         if (file_exists($target)) {
-            \WP_CLI::error('That file already exists; pick a new name (an existing key is never overwritten).');
+            throw new \RuntimeException('That file already exists; pick a new name (an existing key is never overwritten).');
         }
-        try {
-            $kid = SigningKey::checkKid(isset($assoc['kid']) ? (string) $assoc['kid'] : $this->keys->nextKid());
-            if ($this->keys->find($kid) !== null) {
-                throw new DomainError('signing_key.exists', 'The key id ' . $kid . ' is already used.');
-            }
-        } catch (DomainError $e) {
-            \WP_CLI::error($e->getMessage());
+        $kid = SigningKey::checkKid(isset($assoc['kid']) ? (string) $assoc['kid'] : $this->keys->nextKid());
+        if ($this->keys->find($kid) !== null) {
+            throw new DomainError('signing_key.exists', 'The key id ' . $kid . ' is already used.');
         }
 
         $pair = sodium_crypto_sign_keypair();
@@ -72,21 +78,22 @@ final class SigningKeyCommand
         $handle = @fopen($target, 'x'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- a new file outside WordPress; 'x' never overwrites.
         umask($old);
         if ($handle === false) {
-            \WP_CLI::error('Could not create the key file.');
+            throw new \RuntimeException('Could not create the key file.');
         }
         $written = fwrite($handle, $line); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+        $complete = $written === strlen($line) && fflush($handle);
         fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
         sodium_memzero($line);
         chmod($target, 0400); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod
-        if ($written === false) {
+        if (!$complete) {
             unlink($target); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-            \WP_CLI::error('Could not write the key file.');
+            throw new \RuntimeException('Could not write the key file.');
         }
         try {
             $key = $this->keys->register($kid, $public);
         } catch (\Throwable $e) {
             unlink($target); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-            \WP_CLI::error('The key was not registered (' . $e->getMessage() . '); the file was removed.');
+            throw new \RuntimeException('The key was not registered (' . $e->getMessage() . '); the file was removed.');
         }
         \WP_CLI::success(sprintf('Created signing key %s (fingerprint %s) in %s.', $key->kid, $key->fingerprint(), $target));
         \WP_CLI::log('Add to wp-config.php:');
@@ -138,9 +145,9 @@ final class SigningKeyCommand
         $current = $this->signer->problem() === null ? $this->signer->kid() : null;
         try {
             $this->keys->retire((string) ($args[0] ?? ''), (string) ($assoc['reason'] ?? ''), $current);
+            \WP_CLI::success('Retired ' . ($args[0] ?? '') . '.');
         } catch (DomainError $e) {
             \WP_CLI::error($e->getMessage());
         }
-        \WP_CLI::success('Retired ' . ($args[0] ?? '') . '.');
     }
 }

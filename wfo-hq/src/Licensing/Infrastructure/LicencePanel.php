@@ -8,6 +8,7 @@ use WfoHq\Licensing\Application\LicenceStates;
 use WfoHq\Licensing\Domain\SiteHost;
 use WfoHq\Platform\Admin\AdminAction;
 use WfoHq\Platform\Admin\Time;
+use WfoHq\Platform\Clock\Clock;
 use WfoHq\Platform\Db\Dates;
 use WfoHq\Platform\Security\Capabilities;
 
@@ -22,6 +23,7 @@ final class LicencePanel
         private readonly LicenceStates $states,
         private readonly CompanyService $companies,
         private readonly FileSigner $signer,
+        private readonly Clock $clock,
     ) {
     }
 
@@ -40,7 +42,7 @@ final class LicencePanel
             printf('<div class="notice notice-warning inline"><p>%s</p></div>', esc_html__('HQ cannot sign licences right now, so company sites get no answer:', 'wfo-hq') . ' ' . esc_html($problem->getMessage()));
         }
         $licence = $this->licences->forCompany($companyId);
-        $resolved = $this->states->forCompany($company, new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $resolved = $this->states->forCompany($company, $this->clock->now());
         $state = $resolved['state'];
 
         echo '<table class="form-table">';
@@ -118,7 +120,8 @@ final class LicencePanel
 
     private function form(string $action, int $companyId, string $prefix, string $label, string $class): void
     {
-        echo '<form method="post" action="' . esc_url(AdminAction::url()) . '" style="margin:8px 0">';
+        // One press only: a second submit would make (and show) nothing, and the first answer, with the key, would be lost.
+        echo '<form method="post" action="' . esc_url(AdminAction::url()) . '" style="margin:8px 0" onsubmit="this.querySelector(\'button\').disabled=true">';
         AdminAction::field($action . '_' . $companyId, $action);
         printf('<input type="hidden" name="company_id" value="%d"><input type="hidden" name="expected_prefix" value="%s">', (int) $companyId, esc_attr($prefix));
         printf('<input type="text" name="reason" placeholder="%s" required minlength="3" maxlength="255"> ', esc_attr__('Reason', 'wfo-hq'));

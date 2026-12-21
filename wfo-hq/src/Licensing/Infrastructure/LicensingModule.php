@@ -13,7 +13,7 @@ final class LicensingModule
 
     public static function register(Plugin $plugin): void
     {
-        $panel = new LicencePanel($plugin->licences(), $plugin->licenceStates(), $plugin->companies(), $plugin->signer());
+        $panel = new LicencePanel($plugin->licences(), $plugin->licenceStates(), $plugin->companies(), $plugin->signer(), $plugin->clock());
         $actions = new LicensingActions($plugin->licences(), $plugin->companies());
         add_action('wfohq_company_panels', [$panel, 'render'], 20);
         add_action('admin_post_wfohq_licence_issue', [$actions, 'issue']);

@@ -29,6 +29,11 @@ final class WpdbLicenceRepository implements LicenceRepository
         return $row === null ? null : self::licence($row);
     }
 
+    public function lockActive(int $id, string $hash): bool
+    {
+        return $this->db->var('SELECT id FROM %i WHERE id = %d AND key_hash = %s AND status = %s FOR UPDATE', $this->db->table('licences'), $id, $hash, LicenceStatus::Active->value) !== null;
+    }
+
     public function insert(int $companyId, string $hash, string $prefix, \DateTimeImmutable $now): int
     {
         try {
