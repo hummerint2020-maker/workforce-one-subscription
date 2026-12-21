@@ -5,6 +5,17 @@ namespace WfoHq;
 use WfoHq\Companies\Application\CompanyService;
 use WfoHq\Companies\Infrastructure\CompaniesModule;
 use WfoHq\Companies\Infrastructure\WpdbCompanyRepository;
+use WfoHq\Licensing\Application\CheckinsPurgeService;
+use WfoHq\Licensing\Application\CheckService;
+use WfoHq\Licensing\Application\LicenceService;
+use WfoHq\Licensing\Application\LicenceStates;
+use WfoHq\Licensing\Application\SigningKeyService;
+use WfoHq\Licensing\Infrastructure\FileSigner;
+use WfoHq\Licensing\Infrastructure\LicensingModule;
+use WfoHq\Licensing\Infrastructure\PurgeCron;
+use WfoHq\Licensing\Infrastructure\SettingsReader;
+use WfoHq\Licensing\Infrastructure\WpdbLicenceRepository;
+use WfoHq\Licensing\Infrastructure\WpdbSigningKeyRepository;
 use WfoHq\Plans\Application\PlanService;
 use WfoHq\Plans\Infrastructure\PlansModule;
 use WfoHq\Plans\Infrastructure\WpdbPlanRepository;
@@ -21,6 +32,10 @@ use WfoHq\Platform\Db\DbTransaction;
 use WfoHq\Platform\Db\Transaction;
 use WfoHq\Platform\Migrations\Migrations;
 use WfoHq\Platform\Migrations\Runner;
+use WfoHq\Platform\RateLimit\RateLimiter;
+use WfoHq\Platform\RateLimit\WpdbRateLimiter;
+use WfoHq\Platform\Security\Random;
+use WfoHq\Platform\Security\SystemRandom;
 use WfoHq\Platform\Security\Capabilities;
 use WfoHq\Subscriptions\Application\EntitlementsService;
 use WfoHq\Subscriptions\Application\OverrideService;
@@ -46,6 +61,10 @@ final class Plugin
     private ?OverrideService $overrides = null;
     private ?EntitlementsService $entitlements = null;
     private ?CompanyService $companies = null;
+    private ?FileSigner $signer = null;
+    private ?LicenceService $licences = null;
+    private ?CheckService $licenceCheck = null;
+    private ?SigningKeyService $signingKeys = null;
 
     public static function instance(): self
     {
@@ -62,6 +81,7 @@ final class Plugin
         PlansModule::register($plugin);
         SubscriptionsModule::register($plugin);
         CompaniesModule::register($plugin);
+        LicensingModule::register($plugin);
     }
 
     /** Activation hook. */
@@ -81,6 +101,13 @@ final class Plugin
             error_log('Workforce One HQ: migrations on activation ended with ' . $result); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
         }
         Capabilities::grantOnActivation();
+        PurgeCron::schedule();
+    }
+
+    /** Deactivation hook: stops HQ's scheduled jobs (data stays). */
+    public static function deactivate(): void
+    {
+        PurgeCron::unschedule();
     }
 
     /** Runs pending migrations after an update. Costs one option read when the database is current. */
@@ -141,6 +168,46 @@ final class Plugin
     public function companies(): CompanyService
     {
         return $this->companies ??= new CompanyService(new WpdbCompanyRepository($this->db()), $this->subscriptions(), $this->transaction(), $this->audit(), $this->clock());
+    }
+
+    public function random(): Random
+    {
+        return new SystemRandom();
+    }
+
+    public function rateLimiter(): RateLimiter
+    {
+        return new WpdbRateLimiter($this->db(), $this->clock());
+    }
+
+    public function signer(): FileSigner
+    {
+        return $this->signer ??= FileSigner::fromConfig(new WpdbSigningKeyRepository($this->db()));
+    }
+
+    public function signingKeys(): SigningKeyService
+    {
+        return $this->signingKeys ??= new SigningKeyService(new WpdbSigningKeyRepository($this->db()), $this->transaction(), $this->audit(), $this->clock());
+    }
+
+    public function licenceStates(): LicenceStates
+    {
+        return new LicenceStates($this->subscriptions(), $this->entitlements(), $this->plans(), new SettingsReader());
+    }
+
+    public function licences(): LicenceService
+    {
+        return $this->licences ??= new LicenceService(new WpdbLicenceRepository($this->db()), $this->companies(), $this->transaction(), $this->audit(), $this->clock(), $this->random());
+    }
+
+    public function licenceCheck(): CheckService
+    {
+        return $this->licenceCheck ??= new CheckService(new WpdbLicenceRepository($this->db()), $this->companies(), $this->licenceStates(), $this->signer(), $this->transaction(), $this->audit(), $this->clock());
+    }
+
+    public function licensingPurge(): CheckinsPurgeService
+    {
+        return new CheckinsPurgeService(new WpdbLicenceRepository($this->db()), $this->rateLimiter(), $this->clock());
     }
 
     public function runner(): Runner

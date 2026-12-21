@@ -23,7 +23,7 @@ jobs:
           coverage: none
           tools: none
       - name: php -l
-        run: find wfo-hq tests -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find wfo-hq tests tools -name '*.php' -print0 | xargs -0 -n1 php -l
 
   static:
     name: PHPStan, PHPCS, unit tests, boundaries
@@ -96,8 +96,25 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/wfo-hq" "$WP/wp-content/plugins/wfo-hq"
       - name: Activate as the owner (runs the migrations)
         run: wp plugin activate wfo-hq --user=admin --path="$WP"
+      - name: Without a signing key the licence check answers 503
+        run: wp eval-file tests/integration/licence_nokey.php --path="$WP"
+      - name: Create the signing key with WP-CLI (file 0400, outside WordPress)
+        run: |
+          mkdir -m 700 /tmp/wfohq-keys
+          wp wfo-hq signing-key create --file=/tmp/wfohq-keys/hq.key --path="$WP"
+          test "$(stat -c '%a' /tmp/wfohq-keys/hq.key)" = 400
+          if wp wfo-hq signing-key create --file=/tmp/wfohq-keys/hq.key --path="$WP"; then echo "an existing key file was overwritten"; exit 1; fi
+          if wp wfo-hq signing-key create --file="$WP/hq.key" --path="$WP"; then echo "a key file inside WordPress was accepted"; exit 1; fi
+          wp config set WFOHQ_SIGNING_KEY_FILE /tmp/wfohq-keys/hq.key --path="$WP"
+          wp wfo-hq signing-key list --path="$WP"
       - name: Integration tests
         run: wp eval-file tests/integration/run.php --path="$WP"
+      - name: A real HTTP licence check, verified by tools/verify-licence.php
+        run: |
+          # PHP's built-in server speaks plain HTTP; this switch exists for tests only.
+          wp config set WFOHQ_LICENCE_ALLOW_HTTP true --raw --path="$WP"
+          PORT=8080 bash tests/http_check.sh
+          wp config delete WFOHQ_LICENCE_ALLOW_HTTP --path="$WP"
       - name: Another admin deactivates and activates again (nothing runs twice, and they get no HQ access)
         run: |
           wp plugin deactivate wfo-hq --path="$WP"
@@ -122,6 +139,8 @@ jobs:
           wp plugin uninstall wfo-hq --deactivate --skip-delete --path="$WP"
           test "$(wp db query "SELECT COUNT(*) FROM wp_wfohq_audit_log" --skip-column-names --path="$WP")" -ge 1
           test "$(wp option get wfohq_db_version --path="$WP")" -ge 1
+          test "$(wp db query "SELECT COUNT(*) FROM wp_wfohq_licences" --skip-column-names --path="$WP")" -ge 1
+          if wp cron event list --fields=hook --format=csv --path="$WP" | grep -q wfohq_licensing_purge; then echo "the purge is still scheduled"; exit 1; fi
       - name: Build the plugin zip
         run: zip -qr wfo-hq.zip wfo-hq
       - uses: actions/upload-artifact@v4
