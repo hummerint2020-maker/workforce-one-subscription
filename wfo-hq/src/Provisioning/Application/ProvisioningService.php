@@ -36,6 +36,7 @@ final class ProvisioningService
         private readonly Audit $audit,
         private readonly Clock $clock,
         private readonly RequestContext $context,
+        private readonly AgentTokenRepository $agents,
     ) {
     }
 
@@ -90,7 +91,9 @@ final class ProvisioningService
         }
         return $this->transaction->run(function () use ($companyId): ?int {
             $company = $this->companies->lockForProvisioning($companyId);
+            // Only sites the agent made: a site made by hand had its password handed over another way.
             if ($company->status !== CompanyStatus::Live || CompanyService::hasAdminAccess($company)
+                || !$this->jobs->exists($companyId, JobType::Create->value, JobStatus::Succeeded->value)
                 || $this->licences->forCompany($companyId)?->lastCheckAt === null
                 || $this->jobs->everFor($companyId, JobType::ResendInvite->value)) {
                 return null;
@@ -266,7 +269,7 @@ final class ProvisioningService
         $now = $this->clock->now();
         $id = $this->jobs->insert([
             'company_id' => $company->id, 'type' => JobType::ResendInvite->value, 'status' => JobStatus::Queued->value,
-            'open_slot' => JobType::ResendInvite->slot($company->id), 'server_code' => $company->serverCode,
+            'open_slot' => JobType::ResendInvite->slot($company->id), 'server_code' => $this->siteServer($company),
             'payload' => (string) json_encode($payload, JSON_UNESCAPED_SLASHES), 'retry_of' => null,
             'queued_by' => $this->actor(), 'created_at' => Dates::toDb($now), 'updated_at' => Dates::toDb($now),
         ]);
@@ -275,6 +278,23 @@ final class ProvisioningService
         }
         $this->audit->record('provisioning_job.queued', 'provisioning_job', $id, ['company_id' => $company->id, 'type' => 'resend_invite', 'slug' => $company->slug, 'reason' => $reason]);
         return $id;
+    }
+
+    /**
+     * The server the company's site is on: the company's own server code, or else the code of the agent that made the
+     * site (so with two servers the invitation goes to the one that has the site). '' when neither says.
+     */
+    private function siteServer(Company $company): string
+    {
+        if ($company->serverCode !== '') {
+            return $company->serverCode;
+        }
+        foreach ($this->jobs->forCompany($company->id) as $job) {
+            if ($job->type === JobType::Create && $job->status === JobStatus::Succeeded && $job->agentId !== null) {
+                return $this->agents->find($job->agentId)->serverCode ?? '';
+            }
+        }
+        return '';
     }
 
     private function assertOn(): void

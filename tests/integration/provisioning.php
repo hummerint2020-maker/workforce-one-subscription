@@ -185,6 +185,31 @@ $call('POST', "/agent/jobs/{$job3}/result", $token, ['claim_token' => $cl3['clai
 $plugin->provisioning()->markSiteOk($job3, '', 'certificate fixed by hand');
 wfohq_same(['succeeded', 'live'], [$plugin->provisioning()->find($job3)->status->value, $plugin->companies()->get($c3)->status->value], 'marked OK: job done, company live');
 
+// 7.3 through the hooks: a licence check queues the first invitation of a site the agent made (auto-invite on).
+update_option(ProvisioningSettingsReader::AUTO_INVITE, '1');
+$wpdb->query($wpdb->prepare("UPDATE {$p}licences SET last_check_at = %s WHERE company_id = %d", gmdate('Y-m-d H:i:s'), $c3)); // phpcs:ignore
+do_action('wfohq_licence_checked', $c3);
+$inv3 = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$p}provisioning_jobs WHERE company_id = %d AND type = 'resend_invite' AND status = 'queued'", $c3)); // phpcs:ignore
+wfohq_check($inv3 > 0, 'a licence check queues the first invitation by itself');
+// Suspended or archived after the claim: the renew stops the agent before any email goes out.
+$ci3 = $call('POST', "/agent/jobs/{$inv3}/claim", $token, ['request_id' => 'req-inv-0003'])->get_data();
+$plugin->companies()->changeStatus($c3, 'archived', 'customer left');
+wfohq_same([409, 'claim_lost'], $code($call('POST', "/agent/jobs/{$inv3}/renew", $token, ['claim_token' => $ci3['claim_token'], 'trace_id' => $ci3['trace_id'], 'stage' => 'running'])), 'archived after the claim: the invitation is stopped');
+wfohq_same(['cancelled', 'not_sent'], [$plugin->provisioning()->find($inv3)->status->value, $plugin->companies()->get($c3)->adminInviteStatus], 'the job is cancelled, nothing was sent');
+// A site made by hand (no site job succeeded): no automatic invitation, its password was handed over another way.
+[$ch] = wfohq_new_company('prov');
+$plugin->companies()->changeStatus($ch, 'live', 'made by hand', 'https://' . $plugin->companies()->get($ch)->slug . '.wfo.example.com');
+$wpdb->query($wpdb->prepare("UPDATE {$p}licences SET last_check_at = %s WHERE company_id = %d", gmdate('Y-m-d H:i:s'), $ch)); // phpcs:ignore
+wfohq_same(null, $plugin->provisioning()->autoInviteIfDue($ch), 'a site made by hand gets no automatic invitation');
+// Access already confirmed by Ahmed: an invitation sent later changes nothing and logs nothing.
+$plugin->companies()->confirmAdminAccess($ch, 'gave the password on the phone');
+$ih = $plugin->provisioning()->queueInvite($ch, 'the admin asked for a link');
+$cih = $call('POST', "/agent/jobs/{$ih}/claim", $token, ['request_id' => 'req-inv-0004'])->get_data();
+$call('POST', "/agent/jobs/{$ih}/result", $token, ['claim_token' => $cih['claim_token'], 'trace_id' => $cih['trace_id'], 'result_code' => 'ok', 'failed_step' => '', 'site_url' => '']);
+wfohq_same(['succeeded', 'confirmed', 0], [$plugin->provisioning()->find($ih)->status->value, $plugin->companies()->get($ch)->adminInviteStatus, wfohq_audit_count('company.admin_invited', 'company', $ch)], 'confirmed stays confirmed, no admin_invited row');
+$plugin->companies()->changeStatus($ch, 'archived', 'test company');
+delete_option(ProvisioningSettingsReader::AUTO_INVITE);
+
 // Cancel before start frees the slot; a company changed by hand cancels its job at claim.
 [$c4] = wfohq_new_company('prov');
 $job4 = $plugin->provisioning()->queueCreate($c4, 'cancel test');
