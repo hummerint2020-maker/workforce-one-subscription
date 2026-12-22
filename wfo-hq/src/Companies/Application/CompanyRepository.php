@@ -17,6 +17,8 @@ interface CompanyRepository
 
     public function updateStatus(int $id, CompanyStatus $status, string $siteUrl, \DateTimeImmutable $now): void;
 
+    public function setAdminInviteStatus(int $id, string $status, \DateTimeImmutable $now): void;
+
     /** @return array{rows: list<Company>, total: int} */
     public function page(?CompanyStatus $status, string $search, int $page, int $perPage): array;
 }

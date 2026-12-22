@@ -41,7 +41,9 @@ final class SubscriptionPanel
         $plan = $version !== null ? $this->plans->plan($version->planId) : null;
         echo '<table class="form-table">';
         self::row(__('Plan', 'wfo-hq'), $plan !== null ? sprintf('%s (%s), version %d', $plan->nameEn, $plan->code, $version->version) : '?');
-        self::row(__('Status', 'wfo-hq'), $subscription->status->value);
+        self::row(__('Status', 'wfo-hq'), $subscription->status->value . ' · ' . ($subscription->isBilling()
+            ? __('set by billing (invoices and payments move it)', 'wfo-hq')
+            : __('set by hand (billing leaves it alone)', 'wfo-hq')));
         self::row(__('Billing', 'wfo-hq'), $subscription->cycle->value);
         self::row(__('Period', 'wfo-hq'), $subscription->periodStart !== null ? Time::show(Dates::toDb($subscription->periodStart), 'Y-m-d') . ' → ' . Time::show($subscription->periodEnd !== null ? Dates::toDb($subscription->periodEnd) : null, 'Y-m-d') : __('Not started (starts with billing)', 'wfo-hq'));
         if ($subscription->trialEndsAt !== null) {
@@ -54,6 +56,9 @@ final class SubscriptionPanel
             echo '<form method="post" action="' . esc_url(AdminAction::url()) . '">';
             AdminAction::field('wfohq_subscription_status_' . $subscription->id, 'wfohq_subscription_status');
             printf('<input type="hidden" name="subscription_id" value="%d"><input type="hidden" name="company_id" value="%d">', (int) $subscription->id, (int) $companyId);
+            if ($subscription->isBilling()) {
+                echo '<p class="description">' . esc_html__('Changing the status by hand takes this subscription out of billing: invoices and payments stop moving it until you return it to billing.', 'wfo-hq') . '</p>';
+            }
             echo '<p><select name="status">';
             foreach ($targets as $target) {
                 printf('<option value="%1$s">%1$s</option>', esc_attr($target->value));
@@ -68,6 +73,14 @@ final class SubscriptionPanel
             }
             printf('<input type="text" name="reason" placeholder="%s" required minlength="3" maxlength="255"> ', esc_attr__('Reason', 'wfo-hq'));
             printf('<button class="button" type="submit">%s</button></p></form>', esc_html__('Change status', 'wfo-hq'));
+        }
+        if (!$subscription->isBilling() && $subscription->status !== SubscriptionStatus::Cancelled) {
+            echo '<form method="post" action="' . esc_url(AdminAction::url()) . '">';
+            AdminAction::field('wfohq_subscription_billing_' . $subscription->id, 'wfohq_subscription_billing');
+            printf('<input type="hidden" name="subscription_id" value="%d"><input type="hidden" name="company_id" value="%d">', (int) $subscription->id, (int) $companyId);
+            printf('<p><input type="text" name="reason" placeholder="%s" required minlength="3" maxlength="255"> ', esc_attr__('Reason', 'wfo-hq'));
+            printf('<button class="button" type="submit">%s</button></p>', esc_html__('Return to billing', 'wfo-hq'));
+            echo '<p class="description">' . esc_html__('Billing then sets the status from the paid period again, at its next run.', 'wfo-hq') . '</p></form>';
         }
 
         $effective = $this->entitlements->forCompany($companyId);

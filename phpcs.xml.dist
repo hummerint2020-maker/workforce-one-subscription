@@ -10,9 +10,11 @@
     <!-- PHPCompatibility 9.3 predates enums (PHP 8.1) and misreads $this and self inside them. -->
     <rule ref="PHPCompatibility.Variables.ForbiddenThisUseContexts">
         <exclude-pattern>*/Domain/*Status.php</exclude-pattern>
+        <exclude-pattern>*/Domain/BillingState.php</exclude-pattern>
     </rule>
     <rule ref="PHPCompatibility.FunctionDeclarations.NewParamTypeDeclarations.SelfOutsideClassScopeFound">
         <exclude-pattern>*/Domain/*Status.php</exclude-pattern>
+        <exclude-pattern>*/Domain/BillingState.php</exclude-pattern>
     </rule>
     <rule ref="WordPress.DB.PreparedSQL"/>
     <rule ref="WordPress.DB.PreparedSQLPlaceholders"/>

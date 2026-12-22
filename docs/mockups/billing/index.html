@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HQ billing screens (phase 6 mockup)</title>
+<meta name="claude:search" content="A clickable mockup of the HQ admin screens for invoices and manual payments in a WordPress admin look. It shows the invoices list, an invoice with its payments and the record-payment form, the billing panel on a company page, billing settings, and previews of the daily summary and a customer invoice email. Sample data only.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f0f0f1,#1d2327);--card:light-dark(#fff,#2c3338);--ink:light-dark(#1d2327,#f0f0f1);--muted:light-dark(#50575e,#a7aaad);--line:light-dark(#dcdcde,#3c434a);--blue:#2271b1;--side:#1d2327;--ok:light-dark(#00703c,#68de7c);--warn:light-dark(#8a5a00,#f2d675);--bad:light-dark(#b32d2e,#ff8085);--pill:light-dark(#f6f7f7,#23282d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{display:grid;grid-template-columns:180px minmax(0,1fr);min-height:100vh}
+nav.side{background:var(--side);color:#f0f0f1;padding:12px 0}
+nav.side b{display:block;padding:8px 14px;color:#fff}
+nav.side a{display:block;padding:8px 14px;color:#c3c4c7;text-decoration:none}
+nav.side a.on{background:var(--blue);color:#fff}
+main{padding:20px 24px 60px;max-width:1240px}
+h1{font-size:23px;font-weight:400;margin:0 0 12px}
+h2{font-size:16px;margin:0 0 10px}
+.note{color:var(--muted);font-size:13px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);padding:16px;margin:0 0 16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+tfoot td{font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;background:var(--pill);border:1px solid var(--line);font-size:12px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.pill.ok{border-color:currentColor}.pill.warn{border-color:currentColor}.pill.bad{border-color:currentColor}
+a{color:var(--blue)}
+button,.btn{font:inherit;min-height:36px;padding:4px 12px;border:1px solid var(--blue);background:var(--card);color:var(--blue);border-radius:3px;cursor:pointer}
+button.pri{background:var(--blue);color:#fff}
+button.del{border-color:var(--bad);color:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+label{display:block;font-weight:600;margin:0 0 4px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:3px;background:var(--card);color:var(--ink)}
+.f{margin:0 0 12px}
+.check{display:flex;gap:8px;align-items:flex-start;font-weight:400}
+.check input{width:auto;margin-top:4px}
+.notice{border-left:4px solid var(--blue);background:var(--card);padding:10px 12px;margin:0 0 14px}
+.notice.w{border-color:#dba617}.notice.s{border-color:#00a32a}.notice.e{border-color:#d63638}
+.list{margin:0;padding-left:18px}
+pre{white-space:pre-wrap;background:var(--pill);border:1px solid var(--line);padding:12px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;margin:0}
+.ar{direction:rtl;text-align:right;font-family:Tahoma,"Segoe UI",sans-serif}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.tabs a{padding:6px 10px;border:1px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink)}
+.tabs a.on{border-color:var(--blue);color:var(--blue);font-weight:600}
+.big{font-size:22px;font-weight:600}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0}
+dt{color:var(--muted)}dd{margin:0}
+.scroll{overflow-x:auto}
+dialog{border:1px solid var(--line);background:var(--card);color:var(--ink);max-width:min(520px,92vw);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+@media(max-width:700px){.wrap{grid-template-columns:1fr}nav.side{display:flex;overflow-x:auto;padding:0}nav.side b{display:none}nav.side a{flex:none}main{padding:14px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<nav class="side"><b>Workforce One HQ</b>
+<a href="#company">Companies</a><a href="#invoices">Invoices</a><a href="#billing">Billing settings</a><a href="#emails">Emails</a><a href="#status">Subscription status</a></nav>
+<main>
+<p class="note">Mockup of phase 6 (invoices and manual payment). Sample companies and amounts; prices are placeholders.</p>
+<div class="tabs" id="tabs"></div>
+
+<section id="v-invoices">
+<h1>Invoices</h1>
+<div class="notice w">Billing automation is off. The hourly check only lists what it would do (see Billing settings). Prices are 0 for every plan: no invoice is issued automatically.</div>
+<div class="card row">
+<div style="flex:1 1 200px"><label for="q">Search number or company</label><input id="q" placeholder="INV-2027- or company name"></div>
+<div style="flex:0 1 200px"><label for="st">Status</label><select id="st"><option>All</option><option>Issued</option><option>Overdue</option><option>Paid</option><option>Void</option><option>Needs review</option></select></div>
+</div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Number</th><th>Company</th><th>Kind</th><th>Period</th><th class="n">Amount</th><th class="n">Paid</th><th class="n">Balance</th><th>Due</th><th>Status</th></tr></thead>
+<tbody id="invrows"></tbody>
+<tfoot><tr><td colspan="6">Totals</td><td class="n">EGP 4,000.00 due</td><td colspan="2">EGP 1,000.00 overdue · EGP 500.00 credit</td></tr></tfoot>
+</table></div>
+</section>
+
+<section id="v-invoice">
+<h1>Invoice INV-2027-00003 <span class="pill warn">issued, partly paid</span></h1>
+<p class="note"><a href="#invoices">← Invoices</a> · Printable view</p>
+<div class="grid2">
+<div class="card"><h2>Invoice</h2><dl>
+<dt>Company</dt><dd><a href="#company">Nile Logistics</a></dd>
+<dt>Kind</dt><dd>Renewal</dd>
+<dt>Plan</dt><dd>Pro (100 employees), version 2, monthly</dd>
+<dt>Period</dt><dd>1 Feb 2027 to 28 Feb 2027 (Cairo time)</dd>
+<dt>Issued / due</dt><dd>25 Jan 2027 / 1 Feb 2027</dd>
+<dt>Subtotal</dt><dd>EGP 3,000.00</dd>
+<dt>Tax</dt><dd>EGP 0.00 (no tax until the accountant answers)</dd>
+<dt>Amount</dt><dd><b>EGP 3,000.00</b></dd>
+<dt>Paid</dt><dd>EGP 2,000.00</dd>
+<dt>Balance due</dt><dd class="big warn">EGP 1,000.00</dd>
+<dt>Effect</dt><dd>Not applied yet: coverage moves to 28 Feb 2027 when the balance reaches 0.</dd>
+</dl></div>
+<div class="card"><h2>Record a payment</h2>
+<form id="payf">
+<div class="f"><label for="amt">Amount (EGP)</label><input id="amt" inputmode="decimal" value="1000.00"></div>
+<div class="f"><label for="meth">Method</label><select id="meth"><option>Bank transfer</option><option>InstaPay</option><option>Wallet</option><option>Cash</option><option>Other</option></select></div>
+<div class="f"><label for="ref">Reference (from the bank or InstaPay; must be new)</label><input id="ref" placeholder="e.g. IPN 4471 2290"></div>
+<div class="f"><label for="rcv">Received on</label><input id="rcv" type="date" value="2027-02-03"></div>
+<div class="f"><label for="nt">Note (optional)</label><input id="nt"></div>
+<button class="pri" type="submit">Record payment</button>
+<p class="note" id="payres" style="margin-top:10px"></p>
+</form></div>
+</div>
+<div class="card"><h2>Payments</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Kind</th><th>Method</th><th>Reference</th><th>Received</th><th class="n">Amount</th><th>Recorded by</th><th></th></tr></thead>
+<tbody>
+<tr><td>Payment</td><td>InstaPay</td><td>IPN 4471 2010</td><td>31 Jan 2027</td><td class="n">EGP 1,500.00</td><td>Ahmed</td><td><button onclick="ref1.showModal()">Refund</button></td></tr>
+<tr><td>Credit in</td><td>Credit</td><td>IN:2:3</td><td>25 Jan 2027</td><td class="n">EGP 500.00</td><td>System</td><td></td></tr>
+</tbody></table></div></div>
+<div class="card"><h2>Void this invoice</h2><p class="note">Only an invoice with no money on it and no effect can be voided. This one has payments, so it can't.</p><button class="del" disabled>Void invoice</button></div>
+<dialog id="ref1"><h2>Refund IPN 4471 2010</h2>
+<div class="notice w">A refund never changes the subscription's coverage. Change the status by hand if needed.</div>
+<div class="f"><label for="ramt">Amount (up to EGP 1,500.00)</label><input id="ramt" value="1500.00"></div>
+<div class="f"><label for="rref">Refund reference</label><input id="rref"></div>
+<div class="f"><label for="rwhy">Reason</label><input id="rwhy"></div>
+<div class="row"><button class="pri" onclick="ref1.close()">Record refund</button><button onclick="ref1.close()">Cancel</button></div></dialog>
+</section>
+
+<section id="v-company">
+<h1>Nile Logistics</h1>
+<p class="note">Company page · the existing panels (details, subscription, licence) stay above; this is the new billing panel.</p>
+<div class="grid2">
+<div class="card"><h2>Billing</h2><dl>
+<dt>Standing</dt><dd><span class="pill warn">past due</span> · managed by billing</dd>
+<dt>Covered until</dt><dd>1 Feb 2027 00:00 Cairo</dd>
+<dt>Next change</dt><dd>Limited on 8 Feb 2027 unless the balance is paid; suspended on 3 Mar 2027</dd>
+<dt>Licence tells the site</dt><dd>full, then limited on 8 Feb 2027</dd>
+<dt>Credit</dt><dd>EGP 0.00</dd>
+</dl>
+<div class="row" style="margin-top:12px"><button>Issue renewal invoice</button><button>Take out of billing (manual)</button></div></div>
+<div class="card"><h2>First activation</h2>
+<p class="note">The first paid period starts when all three are true.</p>
+<ul class="list" style="list-style:none;padding:0">
+<li class="ok">✓ First successful licence check (1 Jan 2027)</li>
+<li class="ok">✓ Company admin has access (confirmed by Ahmed)</li>
+<li class="ok">✓ Initial invoice paid (INV-2027-00001)</li></ul>
+<p class="note">Activated on 1 Jan 2027, so each period starts on the 1st.</p></div>
+</div>
+<div class="card"><h2>Invoices of this subscription</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Number</th><th>Kind</th><th>Period</th><th class="n">Amount</th><th class="n">Balance</th><th>Status</th></tr></thead><tbody>
+<tr><td><a href="#invoice">INV-2027-00003</a></td><td>Renewal</td><td>1 Feb – 28 Feb</td><td class="n">3,000.00</td><td class="n">1,000.00</td><td><span class="pill warn">issued</span></td></tr>
+<tr><td>INV-2027-00001</td><td>Initial</td><td>1 Jan – 31 Jan</td><td class="n">3,000.00</td><td class="n">−500.00</td><td><span class="pill ok">paid</span> · credit moved</td></tr>
+</tbody></table></div></div>
+<div class="card"><h2>Change plan at the next renewal</h2>
+<div class="row"><div style="flex:1 1 220px"><label for="np">Plan version</label><select id="np"><option>Basic (25), v1</option><option selected>Pro (100), v2 (current)</option><option>Business (300), v1</option></select></div>
+<div style="flex:1 1 160px"><label for="nc">Cycle</label><select id="nc"><option>Monthly</option><option>Yearly</option></select></div>
+<div style="flex:2 1 220px"><label for="nr">Reason</label><input id="nr"></div></div>
+<p class="note" style="margin-top:8px">Moving down to Basic is refused while the site reports 64 active employees.</p>
+<button>Schedule change</button></div>
+<div class="card"><h2>Pending company (example)</h2>
+<p><b>Delta Foods</b> · waiting for setup</p>
+<ul class="list" style="list-style:none;padding:0">
+<li class="bad">✗ First successful licence check</li>
+<li class="ok">✓ Company admin has access</li>
+<li class="warn">… Trial 14 days set, starts at activation (setup delays cost no trial days)</li></ul>
+<div class="row"><button>Confirm admin access</button><button class="pri" disabled>Activate now</button></div></div>
+</section>
+
+<section id="v-billing">
+<h1>Billing settings</h1>
+<form class="card" id="setf">
+<h2>Automation</h2>
+<div class="f"><label class="check"><input type="checkbox" id="auto"> Run billing automatically (renewal invoices, past due, limited, suspended, reminders)</label><p class="note">Off: the hourly check writes nothing and only lists what it would do.</p></div>
+<div class="f"><label class="check"><input type="checkbox" id="cmail"> Send emails to customers</label><p class="note">Off: customer emails are kept as "not sent" so you can read them. Check SPF/DKIM on the server first.</p></div>
+<div class="f"><label class="check"><input type="checkbox" id="tinv" checked> Issue the first invoice 7 days before a trial ends</label></div>
+<h2>Durations</h2>
+<div class="notice w">Changing these changes what every billing-managed site is told at its next check.</div>
+<div class="grid2"><div class="f"><label for="g">Grace (days after the period ends)</label><input id="g" value="7"></div><div class="f"><label for="s">Suspend (days after the period ends)</label><input id="s" value="30"></div><div class="f"><label for="l">Issue renewal invoices (days before)</label><input id="l" value="7"></div></div>
+<h2>Payment instructions (shown on every invoice and email)</h2>
+<div class="f"><label for="pi">Text</label><textarea id="pi" rows="3" placeholder="Bank, account number or InstaPay address. Empty until you write it."></textarea></div>
+<div class="grid2"><div class="f"><label for="fn">From name</label><input id="fn" value="Workforce One"></div><div class="f"><label for="fe">From email</label><input id="fe" placeholder="the WordPress default address"></div></div>
+<p class="note">Tax: 0 until the accountant answers.</p>
+<div class="f"><label class="check"><input type="checkbox" id="mysum" checked> Send me the daily summary at 08:00 Cairo</label></div>
+<button class="pri" type="submit">Save settings</button>
+</form>
+<div class="card"><h2>Last check</h2><p>Today 09:00 · dry run · 2 companies looked at · nothing written</p>
+<h2>What it would do if automation were on</h2>
+<ul class="list"><li>Nile Logistics: move to limited on 8 Feb 2027 (balance EGP 1,000.00).</li><li>Delta Foods: nothing (waiting for setup).</li><li>Skipped: renewal for Cairo Print, price is 0.</li></ul></div>
+<div class="card"><h2>Email outbox</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>When</th><th>To</th><th>Kind</th><th>Status</th><th></th></tr></thead><tbody>
+<tr><td>25 Jan 09:00</td><td>it@nile.example</td><td>Invoice issued</td><td><span class="pill">not sent (customer emails off)</span></td><td><button>Preview</button></td></tr>
+<tr><td>Today 08:00</td><td>you</td><td>Daily summary</td><td><span class="pill ok">sent</span></td><td></td></tr>
+<tr><td>Yesterday 08:00</td><td>you</td><td>Daily summary</td><td><span class="pill bad">failed (3 tries)</span></td><td><button>Retry</button></td></tr>
+</tbody></table></div></div>
+</section>
+
+<section id="v-emails">
+<h1>Email previews</h1>
+<div class="grid2">
+<div class="card"><h2>Daily summary (to you)</h2><pre>Workforce One HQ, daily summary, 3 Feb 2027
+
+Yesterday: 1 payment (EGP 1,500.00), 0 invoices issued.
+Overdue: Nile Logistics, INV-2027-00003, EGP 1,000.00, limited on 8 Feb.
+Would happen with automation on: 1 status change, 0 invoices.
+Warnings:
+- Prices are 0 for every plan.
+- Payment instructions are empty.
+- 1 email failed to send.
+
+Open: https://hq.example/wp-admin/admin.php?page=wfo-hq-invoices</pre></div>
+<div class="card"><h2>Invoice issued (to the customer)</h2>
+<pre class="ar">فاتورة جديدة من Workforce One
+
+رقم الفاتورة: INV-2027-00003
+الفترة: من 1 فبراير 2027 لحد 28 فبراير 2027
+المبلغ المطلوب: 3,000.00 جنيه
+آخر ميعاد للدفع: 1 فبراير 2027
+
+طريقة الدفع: (هتتكتب من صفحة الإعدادات)</pre>
+<pre style="margin-top:8px">New invoice from Workforce One
+
+Invoice: INV-2027-00003
+Period: 1 Feb 2027 to 28 Feb 2027
+Amount due: EGP 3,000.00
+Due: 1 Feb 2027
+
+How to pay: (from the billing settings)</pre></div>
+</div>
+</section>
+
+<section id="v-status">
+<h1>Change subscription status (existing form)</h1>
+<div class="card">
+<div class="notice w">Changing the status by hand takes this subscription out of billing: no invoices, reminders or automatic status changes until you press "Return to billing".</div>
+<div class="grid2"><div class="f"><label for="ns">New status</label><select id="ns"><option>active</option><option>limited</option><option>suspended</option><option>cancelled</option></select></div><div class="f"><label for="nw">Reason</label><input id="nw"></div></div>
+<div class="row"><button class="pri">Change status</button><button>Start trial (stays in billing)</button><button>Return to billing</button></div>
+</div>
+</section>
+</main></div>
+<script>
+{
+const views=[['invoices','Invoices'],['invoice','Invoice'],['company','Company billing'],['billing','Billing settings'],['emails','Emails'],['status','Status form']];
+const inv=[['INV-2027-00003','Nile Logistics','Renewal','1–28 Feb','3,000.00','2,000.00','1,000.00','1 Feb','<span class="pill warn">overdue</span>'],
+['INV-2027-00002','Cairo Print','Initial','—','1,000.00','0.00','1,000.00','10 Feb','<span class="pill">issued</span>'],
+['INV-2027-00001','Nile Logistics','Initial','1–31 Jan','3,000.00','3,500.00','−500.00','8 Jan','<span class="pill ok">paid</span>'],
+['INV-2026-00004','Delta Foods','Initial','—','0.00','0.00','0.00','30 Dec','<span class="pill">void</span>']];
+document.getElementById('invrows').innerHTML=inv.map(r=>'<tr>'+r.map((c,i)=>i==0?'<td><a href="#invoice">'+c+'</a></td>':'<td'+(i>=4&&i<=6?' class="n"':'')+'>'+c+'</td>').join('')+'</tr>').join('');
+const tabs=document.getElementById('tabs');
+function show(){const h=(location.hash||'#invoices').slice(1);const v=views.some(x=>x[0]==h)?h:'invoices';
+views.forEach(([k])=>{document.getElementById('v-'+k).hidden=k!==v});
+tabs.innerHTML=views.map(([k,t])=>'<a href="#'+k+'" class="'+(k==v?'on':'')+'">'+t+'</a>').join('');
+document.querySelectorAll('nav.side a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')=='#'+(v=='invoice'?'invoices':v)));}
+addEventListener('hashchange',show);show();
+let used=new Set(['IPN 4471 2010']);
+document.getElementById('payf').addEventListener('submit',e=>{e.preventDefault();const r=document.getElementById('ref').value.trim().toUpperCase(),o=document.getElementById('payres');
+if(!r){o.textContent='Write the reference from the bank or InstaPay.';o.className='note bad';return}
+if(used.has(r)){o.textContent='Already recorded: nothing changed (same reference).';o.className='note warn';return}
+used.add(r);o.textContent='Recorded. Balance EGP 0.00: invoice paid, coverage extended to 28 Feb 2027 (once).';o.className='note ok'});
+document.getElementById('setf').addEventListener('submit',e=>{e.preventDefault();e.target.insertAdjacentHTML('afterbegin','<div class="notice s">Settings saved (mockup).</div>')});
+}
+</script>
+</body>
+</html>

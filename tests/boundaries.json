@@ -19,7 +19,12 @@
     "signing_keys": "Licensing",
     "licences": "Licensing",
     "checkins": "Licensing",
-    "rate_hits": "Platform/RateLimit"
+    "rate_hits": "Platform/RateLimit",
+    "invoices": "Billing",
+    "payments": "Billing",
+    "invoice_effects": "Billing",
+    "invoice_counters": "Billing",
+    "billing_emails": "Billing"
   },
   "public_routes": [
     "/license/check"
@@ -33,7 +38,12 @@
       "Subscriptions",
       "Plans"
     ],
-    "Billing": [],
+    "Billing": [
+      "Licensing",
+      "Companies",
+      "Subscriptions",
+      "Plans"
+    ],
     "Licensing": [
       "Companies",
       "Subscriptions",

@@ -83,7 +83,7 @@ final class CheckService
                 $site,
                 $request->nonce,
                 $state->mode,
-                $subscription?->status->value ?? 'none',
+                $state->status ?? $subscription?->status->value ?? 'none',
                 $state->nextMode,
                 $state->nextAt?->getTimestamp(),
                 $resolved['plan'],
@@ -105,7 +105,7 @@ final class CheckService
                 $request->modeApplied,
                 $state->mode->value
             ));
-            return new CheckResult($token, $payload);
+            return new CheckResult($token, $payload, $licence->companyId);
         });
     }
 

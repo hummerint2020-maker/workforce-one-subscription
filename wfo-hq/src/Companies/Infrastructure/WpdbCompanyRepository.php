@@ -56,6 +56,11 @@ final class WpdbCompanyRepository implements CompanyRepository
         );
     }
 
+    public function setAdminInviteStatus(int $id, string $status, \DateTimeImmutable $now): void
+    {
+        $this->db->exec('UPDATE %i SET admin_invite_status = %s, updated_at = %s WHERE id = %d', $this->db->table('companies'), $status, Dates::toDb($now), $id);
+    }
+
     public function page(?CompanyStatus $status, string $search, int $page, int $perPage): array
     {
         $where = '1 = 1';

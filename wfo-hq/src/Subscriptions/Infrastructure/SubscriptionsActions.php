@@ -27,6 +27,16 @@ final class SubscriptionsActions
         }, self::back($company));
     }
 
+    public function returnToBilling(): void
+    {
+        $id = self::postedId('subscription_id');
+        $company = self::postedId('company_id');
+        AdminAction::run('wfohq_subscription_billing_' . $id, function (Input $in) use ($id): string {
+            $this->subscriptions->returnToBilling($id, $in->text('reason'));
+            return __('Billing sets this subscription\'s status again.', 'wfo-hq');
+        }, self::back($company));
+    }
+
     public function overrideAdd(): void
     {
         $company = self::postedId('company_id');

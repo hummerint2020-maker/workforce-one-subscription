@@ -64,6 +64,35 @@ final class CompanyService
         });
     }
 
+    /**
+     * Ahmed confirms the company admin can sign in (until phase 7 sends the invitation itself). One of the conditions
+     * for the first paid period (phase 6).
+     */
+    public function confirmAdminAccess(int $id, string $reason): void
+    {
+        $reason = Reason::check($reason);
+        $this->transaction->run(function () use ($id, $reason): void {
+            $company = $this->companies->find($id, true);
+            if ($company === null) {
+                throw new DomainError('company.not_found', 'That company does not exist.');
+            }
+            if ($company->status === CompanyStatus::Archived) {
+                throw new DomainError('company.archived', 'This company is archived.');
+            }
+            if (self::hasAdminAccess($company)) {
+                throw new DomainError('company.admin_access_known', 'The admin\'s access is already confirmed.');
+            }
+            $this->companies->setAdminInviteStatus($id, 'confirmed', $this->clock->now());
+            $this->audit->record('company.admin_access_confirmed', 'company', $id, ['from' => $company->adminInviteStatus, 'reason' => $reason]);
+        });
+    }
+
+    /** The company admin has been invited or confirmed by Ahmed. */
+    public static function hasAdminAccess(Company $company): bool
+    {
+        return in_array($company->adminInviteStatus, ['sent', 'accepted', 'confirmed'], true);
+    }
+
     public function get(int $id): ?Company
     {
         return $this->companies->find($id);

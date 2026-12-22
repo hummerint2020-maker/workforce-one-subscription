@@ -122,11 +122,11 @@ docs/tasks/<feature>.md         تصميم كل مرحلة قبل تنفيذها
 
 ## المرحلة 3: التراخيص وفحص الترخيص
 
-- [ ] 3.1 مفتاح توقيع Ed25519: الخاص في ملف بره الـ webroot (`WFOHQ_SIGNING_KEY_FILE`)، والعام في `signing_keys` بـ `kid`، وأمر WP-CLI يعمل المفتاح.
-- [ ] 3.2 جدول `licences`: مفتاح 32 byte بيتعرض مرة واحدة، والمتخزّن `sha256` وأول 8 حروف بس. تدوير وإلغاء من صفحة الشركة.
-- [ ] 3.3 `POST /wp-json/wfo-hq/v1/license/check`: يتحقق من المفتاح، ويرجّع ترخيص موقّع فيه `mode` و `next_mode` و `next_at` والحدود والخواص و `nonce` و `exp` (+7 أيام). حد محاولات لكل IP ولكل مفتاح، ونفس الرد لأي مفتاح غلط.
-- [ ] 3.4 جدول `checkins` (90 يوم) وتحديث `last_*` في `licences`، بما فيه `mode_applied`.
-- [ ] 3.5 سكربت PHP منفصل في `tools/` بيتحقق من ترخيص زي ما موقع الشركة هيعمل.
+- [x] 3.1 مفتاح توقيع Ed25519: الخاص في ملف بره الـ webroot (`WFOHQ_SIGNING_KEY_FILE`)، والعام في `signing_keys` بـ `kid`، وأمر WP-CLI يعمل المفتاح.
+- [x] 3.2 جدول `licences`: مفتاح 32 byte بيتعرض مرة واحدة، والمتخزّن `sha256` وأول 8 حروف بس. تدوير وإلغاء من صفحة الشركة.
+- [x] 3.3 `POST /wp-json/wfo-hq/v1/license/check`: يتحقق من المفتاح، ويرجّع ترخيص موقّع فيه `mode` و `next_mode` و `next_at` والحدود والخواص و `nonce` و `exp` (+7 أيام). حد محاولات لكل IP ولكل مفتاح، ونفس الرد لأي مفتاح غلط.
+- [x] 3.4 جدول `checkins` (90 يوم) وتحديث `last_*` في `licences`، بما فيه `mode_applied`.
+- [x] 3.5 سكربت PHP منفصل في `tools/` بيتحقق من ترخيص زي ما موقع الشركة هيعمل.
 
 **شرط القبول:** ترخيص بيتحقق صح، وبيترفض لو اتغيّر حرف أو اتغيّر `site` أو `nonce` أو عدّى `exp`.
 
@@ -134,20 +134,20 @@ docs/tasks/<feature>.md         تصميم كل مرحلة قبل تنفيذها
 
 في ريبو `Saas-workforceone-app`. المواقع بتفحص و HQ بيسجّل، من غير أي قفل.
 
-- [ ] 4.1 `src/Licensing/`: `Config` و `TrustedKeys` و `Token` و `Client` و `State`. كله مقفول لو `WFO_HQ_URL` مش متعرّف.
-- [ ] 4.2 cron `ews_license_tick` (كل 12 ساعة) وصفحة «الاشتراك» للأدمن بزرار التحديث.
-- [ ] 4.3 اختبارات `Token`: توقيع غلط، موقع تاني، منتهي، `iat` في المستقبل، `kid` مش معروف.
+- [x] 4.1 `src/Licensing/`: `Config` و `TrustedKeys` و `Token` و `Client` و `State`. كله مقفول لو `WFO_HQ_URL` مش متعرّف.
+- [x] 4.2 cron `ews_license_tick` (كل 12 ساعة) وصفحة «الاشتراك» للأدمن بزرار التحديث.
+- [x] 4.3 اختبارات `Token`: توقيع غلط، موقع تاني، منتهي، `iat` في المستقبل، `kid` مش معروف.
 
 **شرط القبول:** موقع من غير `WFO_HQ_URL` زي ما هو بالظبط (golden و e2e)، وموقع تجريبي بيظهر في لوحة HQ.
 
 ## المرحلة 5: تطبيق الأوضاع والحدود في البلجن
 
-- [ ] 5.1 `Gate`: الأوضاع `full` و `limited` و `blocked` و `setup`، ممنوع افتراضيا، على `admin_init` و `rest_pre_dispatch` و `template_redirect`. في `limited` الحضور والانصراف والبريك والتصدير بس.
-- [ ] 5.2 تطبيق `next_mode` في `next_at` من غير اتصال، و `limited` لو `exp` عدّى والاشتراك كان سليم. عطل HQ عمره ما يوقف الحضور.
-- [ ] 5.3 حد الموظفين وحد العمالة اليومية بقفل (`GET_LOCK`) في `EmployeeService::create()` و `update()` والاستيراد.
-- [ ] 5.4 خواص الباقة بـ filter على `pre_option_ews_feature_*` وقفل في صفحة الخواص.
-- [ ] 5.5 شريط التنبيه في wp-admin و `/app/`.
-- [ ] 5.6 flags `--hq-url` و `--license-key-file` في `tools/new_company.sh`.
+- [x] 5.1 `Gate`: الأوضاع `full` و `limited` و `blocked` و `setup`، ممنوع افتراضيا، على `admin_init` و `rest_pre_dispatch` و `template_redirect`. في `limited` الحضور والانصراف والبريك والتصدير بس.
+- [x] 5.2 تطبيق `next_mode` في `next_at` من غير اتصال، و `limited` لو `exp` عدّى والاشتراك كان سليم. عطل HQ عمره ما يوقف الحضور.
+- [x] 5.3 حد الموظفين وحد العمالة اليومية بقفل (`GET_LOCK`) في `EmployeeService::create()` و `update()` والاستيراد.
+- [x] 5.4 خواص الباقة بـ filter على `pre_option_ews_feature_*` وقفل في صفحة الخواص.
+- [x] 5.5 شريط التنبيه في wp-admin و `/app/`.
+- [x] 5.6 flags `--hq-url` و `--license-key-file` في `tools/new_company.sh`.
 
 **شرط القبول:** e2e للأوضاع الأربعة ضد HQ وهمي محلي، من لوحة الإدارة والتطبيق والـ kiosk والاستيراد والـ cron. أدمنين بيضيفوا آخر مكان في نفس اللحظة: واحد بس بيعدّي.
 

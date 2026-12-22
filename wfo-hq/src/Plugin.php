@@ -2,6 +2,21 @@
 
 namespace WfoHq;
 
+use WfoHq\Billing\Application\ActivationService;
+use WfoHq\Billing\Application\BillingTickService;
+use WfoHq\Billing\Application\EffectApplier;
+use WfoHq\Billing\Application\EmailOutbox;
+use WfoHq\Billing\Application\InvoiceService;
+use WfoHq\Billing\Application\PaymentService;
+use WfoHq\Billing\Infrastructure\BillingCron;
+use WfoHq\Billing\Infrastructure\BillingModule;
+use WfoHq\Billing\Infrastructure\BillingSettingsReader;
+use WfoHq\Billing\Infrastructure\EmailTemplates;
+use WfoHq\Billing\Infrastructure\FilterTaxPolicy;
+use WfoHq\Billing\Infrastructure\WpdbEffectRepository;
+use WfoHq\Billing\Infrastructure\WpdbEmailOutbox;
+use WfoHq\Billing\Infrastructure\WpdbInvoiceRepository;
+use WfoHq\Billing\Infrastructure\WpdbPaymentRepository;
 use WfoHq\Companies\Application\CompanyService;
 use WfoHq\Companies\Infrastructure\CompaniesModule;
 use WfoHq\Companies\Infrastructure\WpdbCompanyRepository;
@@ -40,6 +55,7 @@ use WfoHq\Platform\Security\Capabilities;
 use WfoHq\Subscriptions\Application\EntitlementsService;
 use WfoHq\Subscriptions\Application\OverrideService;
 use WfoHq\Subscriptions\Application\SubscriptionService;
+use WfoHq\Subscriptions\Domain\BillingDurations;
 use WfoHq\Subscriptions\Infrastructure\SubscriptionsModule;
 use WfoHq\Subscriptions\Infrastructure\WpdbOverrideRepository;
 use WfoHq\Subscriptions\Infrastructure\WpdbSubscriptionRepository;
@@ -65,6 +81,11 @@ final class Plugin
     private ?LicenceService $licences = null;
     private ?CheckService $licenceCheck = null;
     private ?SigningKeyService $signingKeys = null;
+    private ?InvoiceService $invoices = null;
+    private ?PaymentService $payments = null;
+    private ?ActivationService $activation = null;
+    private ?EffectApplier $effects = null;
+    private ?EmailOutbox $billingOutbox = null;
 
     public static function instance(): self
     {
@@ -82,6 +103,7 @@ final class Plugin
         SubscriptionsModule::register($plugin);
         CompaniesModule::register($plugin);
         LicensingModule::register($plugin);
+        BillingModule::register($plugin);
     }
 
     /** Activation hook. */
@@ -102,12 +124,14 @@ final class Plugin
         }
         Capabilities::grantOnActivation();
         PurgeCron::schedule();
+        BillingCron::schedule();
     }
 
     /** Deactivation hook: stops HQ's scheduled jobs (data stays). */
     public static function deactivate(): void
     {
         PurgeCron::unschedule();
+        BillingCron::unschedule();
     }
 
     /** Runs pending migrations after an update. Costs one option read when the database is current. */
@@ -152,7 +176,15 @@ final class Plugin
 
     public function subscriptions(): SubscriptionService
     {
-        return $this->subscriptions ??= new SubscriptionService(new WpdbSubscriptionRepository($this->db()), $this->plans(), $this->transaction(), $this->audit(), $this->clock());
+        $settings = new SettingsReader();
+        return $this->subscriptions ??= new SubscriptionService(
+            new WpdbSubscriptionRepository($this->db()),
+            $this->plans(),
+            $this->transaction(),
+            $this->audit(),
+            $this->clock(),
+            new BillingDurations($settings->graceDays(), $settings->suspendDays())
+        );
     }
 
     public function overrides(): OverrideService
@@ -208,6 +240,82 @@ final class Plugin
     public function licensingPurge(): CheckinsPurgeService
     {
         return new CheckinsPurgeService(new WpdbLicenceRepository($this->db()), $this->rateLimiter(), $this->clock());
+    }
+
+    public function billingOutbox(): EmailOutbox
+    {
+        return $this->billingOutbox ??= new EmailOutbox(new WpdbEmailOutbox($this->db()), new EmailTemplates(), new BillingSettingsReader(), $this->clock());
+    }
+
+    public function effectApplier(): EffectApplier
+    {
+        return $this->effects ??= new EffectApplier($this->subscriptions(), new WpdbInvoiceRepository($this->db()), new WpdbEffectRepository($this->db()), $this->audit(), $this->clock());
+    }
+
+    public function activation(): ActivationService
+    {
+        return $this->activation ??= new ActivationService(
+            $this->companies(),
+            $this->licences(),
+            $this->subscriptions(),
+            new WpdbInvoiceRepository($this->db()),
+            $this->effectApplier(),
+            $this->transaction()
+        );
+    }
+
+    public function invoices(): InvoiceService
+    {
+        return $this->invoices ??= new InvoiceService(
+            $this->subscriptions(),
+            $this->plans(),
+            $this->companies(),
+            new WpdbInvoiceRepository($this->db()),
+            new WpdbPaymentRepository($this->db()),
+            $this->effectApplier(),
+            $this->activation(),
+            $this->billingOutbox(),
+            new FilterTaxPolicy(),
+            new BillingSettingsReader(),
+            $this->transaction(),
+            $this->audit(),
+            $this->clock(),
+            new WpRequestContext()
+        );
+    }
+
+    public function payments(): PaymentService
+    {
+        return $this->payments ??= new PaymentService(
+            $this->subscriptions(),
+            $this->companies(),
+            new WpdbInvoiceRepository($this->db()),
+            new WpdbPaymentRepository($this->db()),
+            $this->effectApplier(),
+            $this->activation(),
+            $this->billingOutbox(),
+            $this->transaction(),
+            $this->audit(),
+            $this->clock(),
+            new WpRequestContext()
+        );
+    }
+
+    public function billingTick(): BillingTickService
+    {
+        return new BillingTickService(
+            $this->subscriptions(),
+            $this->plans(),
+            $this->companies(),
+            $this->invoices(),
+            new WpdbInvoiceRepository($this->db()),
+            new WpdbPaymentRepository($this->db()),
+            $this->activation(),
+            $this->billingOutbox(),
+            new BillingSettingsReader(),
+            $this->transaction(),
+            $this->clock()
+        );
     }
 
     public function runner(): Runner

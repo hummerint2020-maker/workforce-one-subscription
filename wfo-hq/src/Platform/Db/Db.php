@@ -101,6 +101,42 @@ final class Db implements Connection
         return (int) $this->wpdb->insert_id;
     }
 
+    /**
+     * Inserts one row unless a unique key already holds it: returns the new id, or null for a duplicate.
+     * (INSERT IGNORE would also hide other errors, such as a value cut short.)
+     *
+     * @param array<string, scalar|null> $row
+     */
+    public function insertUnlessDuplicate(string $table, array $row): ?int
+    {
+        if ($row === []) {
+            throw new \InvalidArgumentException('Nothing to insert.');
+        }
+        $columns = [];
+        $values = [];
+        $args = [$table];
+        foreach ($row as $column => $value) {
+            if (!preg_match('/^[a-z][a-z0-9_]{0,40}$/', (string) $column)) {
+                throw new \InvalidArgumentException('Bad column name: ' . $column);
+            }
+            $columns[] = '`' . $column . '`';
+            if ($value === null) {
+                $values[] = 'NULL';
+            } elseif (is_int($value) || is_bool($value)) {
+                $values[] = '%d';
+                $args[] = (int) $value;
+            } else {
+                $values[] = '%s';
+                $args[] = (string) $value;
+            }
+        }
+        $affected = $this->exec('INSERT INTO %i (' . implode(', ', $columns) . ') VALUES (' . implode(', ', $values) . ') ON DUPLICATE KEY UPDATE id = id', ...$args);
+        if ($affected === 0) {
+            return null;
+        }
+        return (int) $this->wpdb->insert_id;
+    }
+
     /** @param mixed ...$args */
     public function var(string $sql, mixed ...$args): ?string
     {
