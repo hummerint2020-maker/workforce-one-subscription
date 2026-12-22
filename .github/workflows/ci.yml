@@ -109,6 +109,11 @@ jobs:
           wp wfo-hq signing-key list --path="$WP"
       - name: Integration tests
         run: wp eval-file tests/integration/run.php --path="$WP"
+      - name: Backup, isolated restore and check (tools/backup; a changed archive and a wrong key fail; no secret in the clear)
+        run: |
+          sudo apt-get install -y -qq age >/dev/null
+          printf '[client]\nhost=127.0.0.1\nuser=root\npassword=root\n' > /tmp/mysql-admin.cnf && chmod 600 /tmp/mysql-admin.cnf
+          sudo -E env "PATH=$PATH" bash tests/backup_roundtrip.sh "$WP" --mysql-defaults /tmp/mysql-admin.cnf --grant-host '%'
       - name: A real HTTP licence check, verified by tools/verify-licence.php
         run: |
           # PHP's built-in server speaks plain HTTP; this switch exists for tests only.
