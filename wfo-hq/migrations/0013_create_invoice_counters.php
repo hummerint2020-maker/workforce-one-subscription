@@ -14,7 +14,7 @@ return static function (Db $db): void {
     $db->exec(
         "CREATE TABLE IF NOT EXISTS `{$table}` (
             series VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-            last_value BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            last_number BIGINT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (series)
         ) ENGINE=InnoDB " . $db->charsetCollate()
     );

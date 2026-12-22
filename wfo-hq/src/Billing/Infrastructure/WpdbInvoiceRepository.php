@@ -107,9 +107,9 @@ final class WpdbInvoiceRepository implements InvoiceRepository
     public function nextNumber(string $series): int
     {
         $table = $this->db->table('invoice_counters');
-        $this->db->exec('INSERT INTO %i (series, last_value) VALUES (%s, 0) ON DUPLICATE KEY UPDATE series = series', $table, $series);
-        $last = (int) $this->db->var('SELECT last_value FROM %i WHERE series = %s FOR UPDATE', $table, $series);
-        $this->db->exec('UPDATE %i SET last_value = %d WHERE series = %s', $table, $last + 1, $series);
+        $this->db->exec('INSERT INTO %i (series, last_number) VALUES (%s, 0) ON DUPLICATE KEY UPDATE series = series', $table, $series);
+        $last = (int) $this->db->var('SELECT last_number FROM %i WHERE series = %s FOR UPDATE', $table, $series);
+        $this->db->exec('UPDATE %i SET last_number = %d WHERE series = %s', $table, $last + 1, $series);
         return $last + 1;
     }
 
