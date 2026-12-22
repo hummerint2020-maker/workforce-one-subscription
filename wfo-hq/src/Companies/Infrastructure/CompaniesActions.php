@@ -18,8 +18,10 @@ final class CompaniesActions
     {
         AdminAction::run('wfohq_company_add', function (Input $in): string {
             $company = NewCompany::from($in->text('slug'), $in->text('name'), $in->email('contact_email'), $in->text('contact_phone'), $in->text('server_code'), $in->textarea('notes'));
-            $this->companies->add($company, $in->int('plan_version_id'), $in->choice('billing_cycle', ['monthly', 'yearly']));
-            return __('Company added with a subscription waiting for setup.', 'wfo-hq');
+            $id = $this->companies->add($company, $in->int('plan_version_id'), $in->choice('billing_cycle', ['monthly', 'yearly']));
+            // Other modules may act on the new company after it is saved (Provisioning queues its site); each returns a line.
+            $more = apply_filters('wfohq_company_added', [], $id, $in);
+            return trim(__('Company added with a subscription waiting for setup.', 'wfo-hq') . ' ' . implode(' ', array_filter(is_array($more) ? $more : [], 'is_string')));
         }, Query::page(CompaniesModule::PAGE, ['action' => 'add']), Query::page(CompaniesModule::PAGE));
     }
 

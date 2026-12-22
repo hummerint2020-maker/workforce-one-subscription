@@ -6,6 +6,7 @@ use WfoHq\Licensing\Application\CheckRefused;
 use WfoHq\Licensing\Application\CheckService;
 use WfoHq\Licensing\Application\SigningUnavailable;
 use WfoHq\Licensing\Domain\LicenceKey;
+use WfoHq\Platform\Http\ClientIp;
 use WfoHq\Platform\Migrations\Migrations;
 use WfoHq\Platform\RateLimit\RateLimiter;
 
@@ -170,23 +171,7 @@ final class LicenceCheckController
      */
     public static function clientIp(): array
     {
-        $raw = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
-        $ip = filter_var($raw, FILTER_VALIDATE_IP);
-        if (!is_string($ip)) {
-            return ['address' => '', 'group' => 'unknown'];
-        }
-        if (str_contains($ip, ':')) {
-            $packed = inet_pton($ip);
-            if ($packed === false) {
-                return ['address' => $ip, 'group' => $ip];
-            }
-            if (str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
-                $v4 = (string) inet_ntop(substr($packed, 12)); // ::ffff:a.b.c.d is an IPv4 client on a dual-stack socket
-                return ['address' => $v4, 'group' => $v4];
-            }
-            return ['address' => $ip, 'group' => bin2hex(substr($packed, 0, 8)) . '::/64'];
-        }
-        return ['address' => $ip, 'group' => $ip];
+        return ClientIp::get();
     }
 
     private static function digest(string $value): string

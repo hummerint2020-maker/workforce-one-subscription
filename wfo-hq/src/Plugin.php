@@ -18,6 +18,14 @@ use WfoHq\Billing\Infrastructure\WpdbEmailOutbox;
 use WfoHq\Billing\Infrastructure\WpdbInvoiceRepository;
 use WfoHq\Billing\Infrastructure\WpdbPaymentRepository;
 use WfoHq\Companies\Application\CompanyService;
+use WfoHq\Provisioning\Application\AgentApiService;
+use WfoHq\Provisioning\Application\AgentTokenService;
+use WfoHq\Provisioning\Application\ProvisioningService;
+use WfoHq\Provisioning\Infrastructure\ProvisioningCron;
+use WfoHq\Provisioning\Infrastructure\ProvisioningModule;
+use WfoHq\Provisioning\Infrastructure\ProvisioningSettingsReader;
+use WfoHq\Provisioning\Infrastructure\WpdbAgentTokenRepository;
+use WfoHq\Provisioning\Infrastructure\WpdbJobRepository;
 use WfoHq\Companies\Infrastructure\CompaniesModule;
 use WfoHq\Companies\Infrastructure\WpdbCompanyRepository;
 use WfoHq\Licensing\Application\CheckinsPurgeService;
@@ -104,6 +112,7 @@ final class Plugin
         CompaniesModule::register($plugin);
         LicensingModule::register($plugin);
         BillingModule::register($plugin);
+        ProvisioningModule::register($plugin);
     }
 
     /** Activation hook. */
@@ -125,6 +134,7 @@ final class Plugin
         Capabilities::grantOnActivation();
         PurgeCron::schedule();
         BillingCron::schedule();
+        ProvisioningCron::schedule();
     }
 
     /** Deactivation hook: stops HQ's scheduled jobs (data stays). */
@@ -132,6 +142,7 @@ final class Plugin
     {
         PurgeCron::unschedule();
         BillingCron::unschedule();
+        ProvisioningCron::unschedule();
     }
 
     /** Runs pending migrations after an update. Costs one option read when the database is current. */
@@ -315,6 +326,41 @@ final class Plugin
             new BillingSettingsReader(),
             $this->transaction(),
             $this->clock()
+        );
+    }
+
+    public function agentTokens(): AgentTokenService
+    {
+        return new AgentTokenService(new WpdbAgentTokenRepository($this->db()), $this->transaction(), $this->audit(), $this->clock(), $this->random(), new WpRequestContext());
+    }
+
+    public function provisioning(): ProvisioningService
+    {
+        return new ProvisioningService(
+            new WpdbJobRepository($this->db()),
+            $this->companies(),
+            $this->subscriptions(),
+            $this->plans(),
+            $this->licences(),
+            new ProvisioningSettingsReader(),
+            $this->transaction(),
+            $this->audit(),
+            $this->clock(),
+            new WpRequestContext()
+        );
+    }
+
+    public function agentApi(): AgentApiService
+    {
+        return new AgentApiService(
+            new WpdbJobRepository($this->db()),
+            $this->companies(),
+            $this->licences(),
+            new ProvisioningSettingsReader(),
+            $this->transaction(),
+            $this->audit(),
+            $this->clock(),
+            $this->random()
         );
     }
 

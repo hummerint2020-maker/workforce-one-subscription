@@ -85,6 +85,48 @@ final class LicenceService
         });
     }
 
+    /**
+     * For the agent (phase 7): a key for a company being set up, replacing any active one, inside the caller's
+     * transaction (the job's claim). The key goes to the agent once.
+     *
+     * @return array{key: string, prefix: string}
+     */
+    public function issueForProvisioning(int $companyId, int $jobId): array
+    {
+        if (!$this->transaction->inTransaction()) {
+            throw new \LogicException('issueForProvisioning() must run inside the claim\'s transaction.');
+        }
+        $this->usableCompany($companyId);
+        $existing = $this->licences->forCompany($companyId, true);
+        $key = $this->newKey();
+        $now = $this->clock->now();
+        if ($existing === null) {
+            $id = $this->licences->insert($companyId, $key->hash(), $key->prefix(), $now);
+            $this->audit->record('licence.issued', 'licence', $id, ['company_id' => $companyId, 'prefix' => $key->prefix(), 'via' => 'provisioning', 'job_id' => $jobId]);
+        } else {
+            $this->licences->replaceKey($existing->id, $key->hash(), $key->prefix(), $now);
+            $this->audit->record($existing->isActive() ? 'licence.rotated' : 'licence.issued', 'licence', $existing->id, [
+                'company_id' => $companyId, 'old_prefix' => $existing->keyPrefix, 'prefix' => $key->prefix(), 'via' => 'provisioning', 'job_id' => $jobId,
+            ]);
+        }
+        return ['key' => $key->plain(), 'prefix' => $key->prefix()];
+    }
+
+    /** Revokes a key given to an agent whose claim ran out unused, only if it is still that key. */
+    public function revokeDelivered(int $companyId, string $prefix, int $jobId): bool
+    {
+        if (!$this->transaction->inTransaction()) {
+            throw new \LogicException('revokeDelivered() must run inside a transaction.');
+        }
+        $licence = $this->licences->forCompany($companyId, true);
+        if ($licence === null || !$licence->isActive() || $prefix === '' || !hash_equals($licence->keyPrefix, $prefix)) {
+            return false;
+        }
+        $this->licences->revoke($licence->id, $this->clock->now());
+        $this->audit->record('licence.revoked', 'licence', $licence->id, ['company_id' => $companyId, 'prefix' => $prefix, 'via' => 'provisioning', 'job_id' => $jobId, 'reason' => 'the agent\'s claim ran out before it used the key']);
+        return true;
+    }
+
     /** Forgets the bound site host: the next check binds again (to the company's site address, or the caller's host). */
     public function resetSite(int $companyId, string $expectedPrefix, string $reason): void
     {

@@ -147,6 +147,7 @@ final class CompaniesPage
         }
         echo '</select></td></tr>';
         printf('<tr><th><label for="notes">%s</label></th><td><textarea id="notes" name="notes" rows="3" class="large-text">%s</textarea></td></tr>', esc_html__('Notes', 'wfo-hq'), esc_textarea($old['notes'] ?? ''));
+        do_action('wfohq_company_add_fields', $old); // rows other modules add to this form (Provisioning: create the site now)
         echo '</table><p class="description">' . esc_html__('The company starts as pending with its subscription waiting for setup; nothing is billed and no site is made yet.', 'wfo-hq') . '</p>';
         submit_button(__('Add company', 'wfo-hq'));
         echo '</form>';
