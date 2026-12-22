@@ -195,7 +195,8 @@ wfohq_same(true, $plugin->transaction()->run(static fn (): bool => $repo->lockAc
 $plugin->licences()->rotate($limited, (string) $rateLicence?->keyPrefix, 'rotated during a check');
 wfohq_same(false, $plugin->transaction()->run(static fn (): bool => $repo->lockActive((int) $rateLicence?->id, (string) $rateHash)), 'the old key fails it after a rotate');
 
-$raw = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$p}rate_hits WHERE bucket LIKE '%192.0.2%' OR bucket LIKE '%2001%' OR bucket LIKE '%db8%'"); // phpcs:ignore
+// Every bucket is a prefix and a 40-character hash (a hash can contain "db8" by chance, so match the shape, not words).
+$raw = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$p}rate_hits WHERE bucket NOT REGEXP '^[a-z]+:[0-9a-f]{40}$'"); // phpcs:ignore
 wfohq_same(0, $raw, 'rate buckets hold hashes, not addresses');
 
 unset($_SERVER['REMOTE_ADDR']);

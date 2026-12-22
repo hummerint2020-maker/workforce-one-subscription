@@ -18,7 +18,7 @@ return static function (Db $db): void {
             company_id BIGINT UNSIGNED NULL,
             invoice_id BIGINT UNSIGNED NULL,
             kind VARCHAR(24) NOT NULL,
-            dedupe VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            dedupe VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
             recipient VARCHAR(190) NOT NULL,
             subject VARCHAR(190) NOT NULL,
             body MEDIUMTEXT NOT NULL,

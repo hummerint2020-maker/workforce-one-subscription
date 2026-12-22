@@ -15,7 +15,7 @@ return static function (Db $db): void {
     $db->exec(
         "CREATE TABLE IF NOT EXISTS `{$table}` (
             id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-            number VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            number VARCHAR(24) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
             company_id BIGINT UNSIGNED NOT NULL,
             subscription_id BIGINT UNSIGNED NOT NULL,
             kind VARCHAR(16) NOT NULL,
@@ -33,8 +33,8 @@ return static function (Db $db): void {
             paid_at DATETIME NULL,
             voided_at DATETIME NULL,
             void_reason VARCHAR(255) NOT NULL DEFAULT '',
-            renewal_key VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NULL,
-            renewal_live VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin GENERATED ALWAYS AS (IF(status = 'void', NULL, renewal_key)) STORED,
+            renewal_key VARCHAR(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+            renewal_live VARCHAR(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (IF(status = 'void', NULL, renewal_key)) STORED,
             initial_live BIGINT UNSIGNED GENERATED ALWAYS AS (IF(kind = 'initial' AND status <> 'void', subscription_id, NULL)) STORED,
             created_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
             created_at DATETIME NOT NULL,

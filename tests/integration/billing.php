@@ -36,6 +36,7 @@ echo "billing\n";
 $plugin = Plugin::instance();
 wp_set_current_user((int) get_user_by('login', getenv('WFOHQ_OWNER') ?: 'admin')->ID);
 $p = $wpdb->prefix . 'wfohq_';
+$run = strtoupper(wp_generate_password(6, false));
 $db = $plugin->db();
 $tx = $plugin->transaction();
 $clock = new FrozenClock('2027-03-10 08:00:00');
@@ -113,17 +114,17 @@ wfohq_same('invoice.initial_exists', wfohq_error_code(static fn () => $invoices-
 wfohq_same('suppressed', $wpdb->get_var($wpdb->prepare("SELECT status FROM {$p}billing_emails WHERE dedupe = %s", 'issued:' . $first)), 'the invoice email is kept, not sent, while emails to companies are off'); // phpcs:ignore
 
 // 2. Partial payment, a repeated submit, and a reference used twice.
-$r = $payments->record($first, '1000', 'instapay', 'ip-١٢٣-a', '2027-03-10');
+$r = $payments->record($first, '1000', 'instapay', 'ip-١٢٣-a-' . $run, '2027-03-10');
 wfohq_same([50000, false, ''], [$r['balance_minor'], $r['replayed'], $r['effect']], '1,000 EGP paid, 500 still owed, nothing else changes');
 wfohq_same('issued', $invoices->get($first)->status->value, 'the invoice stays issued');
-$again = $payments->record($first, '1000', 'instapay', 'IP-123-A', '2027-03-10');
+$again = $payments->record($first, '1000', 'instapay', 'IP-123-A-' . $run, '2027-03-10');
 wfohq_same([true, $r['payment_id']], [$again['replayed'], $again['payment_id']], 'the same payment submitted twice is recorded once');
-wfohq_same('payment.ref_used', wfohq_error_code(static fn () => $payments->record($first, '999', 'instapay', 'IP-123-A', '2027-03-10')), 'the same reference with another amount is refused');
-wfohq_same('payment.date_invalid', wfohq_error_code(static fn () => $payments->record($first, '1', 'cash', 'C-1', '2027-03-11')), 'a payment day in the future is refused');
-wfohq_same('payment.method_invalid', wfohq_error_code(static fn () => $payments->record($first, '1', 'credit', 'C-2', '2027-03-10')), 'credit is not a method Ahmed can pick');
+wfohq_same('payment.ref_used', wfohq_error_code(static fn () => $payments->record($first, '999', 'instapay', 'IP-123-A-' . $run, '2027-03-10')), 'the same reference with another amount is refused');
+wfohq_same('payment.date_invalid', wfohq_error_code(static fn () => $payments->record($first, '1', 'cash', 'C-1-' . $run, '2027-03-11')), 'a payment day in the future is refused');
+wfohq_same('payment.method_invalid', wfohq_error_code(static fn () => $payments->record($first, '1', 'credit', 'C-2-' . $run, '2027-03-10')), 'credit is not a method Ahmed can pick');
 
 // 3. Paid in full before the setup: the period waits.
-$r = $payments->record($first, '500', 'bank_transfer', 'BT-1', '2027-03-10');
+$r = $payments->record($first, '500', 'bank_transfer', 'BT-1-' . $run, '2027-03-10');
 wfohq_same([0, 'wait'], [$r['balance_minor'], $r['effect']], 'paid in full; the first period waits for the setup');
 wfohq_same(['paid', 'pending_setup', null], [$invoices->get($first)->status->value, $sub($company)->status->value, $sub($company)->periodEnd], 'invoice paid, subscription still waiting');
 wfohq_same('waiting', $activation->tryActivate($company), 'activation waits without the first check and the admin');
@@ -149,17 +150,17 @@ $tick->tick(true);
 $renewals = $invoiceRepo->liveForSubscription($s->id);
 wfohq_same(2, count($renewals), 'one renewal invoice, however often the run repeats');
 $renewal = end($renewals);
-wfohq_same(['renewal', '2027-04-09 22:00:00', '2027-05-09 22:00:00'], [$renewal->kind->value, $renewal->coversStart?->format('Y-m-d H:i:s'), $renewal->coversEnd?->format('Y-m-d H:i:s')], 'it covers 10 April to 10 May');
+wfohq_same(['renewal', '2027-04-09 22:00:00', '2027-05-09 21:00:00'], [$renewal->kind->value, $renewal->coversStart?->format('Y-m-d H:i:s'), $renewal->coversEnd?->format('Y-m-d H:i:s')], 'it covers 10 April to 10 May (Cairo summer time from late April)');
 
 // 6. Paying the renewal extends the period; an overpayment becomes credit.
-$r = $payments->record($renewal->id, '1501', 'instapay', 'IP-REN-1', '2027-04-04');
+$r = $payments->record($renewal->id, '1501', 'instapay', 'IP-REN-1-' . $run, '2027-04-04');
 wfohq_same([-100, 'extended'], [$r['balance_minor'], $r['effect']], 'paid 1 EGP over; the period is extended');
-wfohq_same('2027-05-09 22:00:00', $sub($company)->periodEnd?->format('Y-m-d H:i:s'), 'the period now ends on 10 May');
+wfohq_same('2027-05-09 21:00:00', $sub($company)->periodEnd?->format('Y-m-d H:i:s'), 'the period now ends on 10 May');
 wfohq_same(100, $invoices->creditOf($s->id), '1 EGP kept as credit');
-wfohq_same('payment.refund_too_large', wfohq_error_code(static fn () => $payments->refund($r['payment_id'], '1502', 'BACK-0', 'too much')), 'a refund larger than the payment is refused');
-$refund = $payments->refund($r['payment_id'], '1', 'BACK-1', 'the extra pound');
+wfohq_same('payment.refund_too_large', wfohq_error_code(static fn () => $payments->refund($r['payment_id'], '1502', 'BACK-0-' . $run, 'too much')), 'a refund larger than the payment is refused');
+$refund = $payments->refund($r['payment_id'], '1', 'BACK-1-' . $run, 'the extra pound');
 wfohq_same(1, wfohq_audit_count('payment.refunded', 'payment', $refund), 'payment.refunded logged');
-wfohq_same(['2027-05-09 22:00:00', 0], [$sub($company)->periodEnd?->format('Y-m-d H:i:s'), $invoices->creditOf($s->id)], 'a refund leaves the period alone');
+wfohq_same(['2027-05-09 21:00:00', 0], [$sub($company)->periodEnd?->format('Y-m-d H:i:s'), $invoices->creditOf($s->id)], 'a refund leaves the period alone');
 wfohq_same('invoice.has_money', wfohq_error_code(static fn () => $invoices->void($renewal->id, 'try')), 'an invoice with money on it cannot be voided');
 
 // 7. Not paid: past due, limited, suspended; then paid while suspended.
@@ -167,7 +168,7 @@ $clock->set('2027-05-04 08:00:00');
 $tick->tick(true); // issues the June renewal
 $june = $invoiceRepo->liveForSubscription($s->id);
 $june = end($june);
-wfohq_same('2027-05-09 22:00:00', $june->coversStart?->format('Y-m-d H:i:s'), 'the next renewal is issued 7 days ahead');
+wfohq_same('2027-05-09 21:00:00', $june->coversStart?->format('Y-m-d H:i:s'), 'the next renewal is issued 7 days ahead');
 foreach ([['2027-05-11 08:00:00', 'past_due'], ['2027-05-18 08:00:00', 'limited'], ['2027-06-10 08:00:00', 'suspended']] as [$at, $expected]) {
     $clock->set($at);
     $tick->tick(true);
@@ -175,7 +176,7 @@ foreach ([['2027-05-11 08:00:00', 'past_due'], ['2027-05-18 08:00:00', 'limited'
 }
 wfohq_same(1, (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$p}billing_emails WHERE company_id = %d AND kind = 'status_limited'", $company)), 'one limited-mode email'); // phpcs:ignore
 wfohq_same(1, (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$p}billing_emails WHERE company_id = %d AND kind = 'reminder_overdue'", $company)), 'one overdue reminder'); // phpcs:ignore
-$r = $payments->record($june->id, '1500', 'cash', 'CASH-JUNE', '2027-06-10');
+$r = $payments->record($june->id, '1500', 'cash', 'CASH-JUNE-' . $run, '2027-06-10');
 $s = $sub($company);
 wfohq_same(['restarted', 'active', '2027-06-09 21:00:00', '2027-07-09 21:00:00'], [$r['effect'], $s->status->value, $s->periodStart?->format('Y-m-d H:i:s'), $s->periodEnd?->format('Y-m-d H:i:s')], 'paid while suspended: a new period from the payment day (summer time)');
 
@@ -192,7 +193,7 @@ $other = $newCompany('void');
 $voidId = $invoices->issueInitial($sub($other)->id, 'to void');
 $invoices->void($voidId, 'wrong plan');
 wfohq_same('void', $invoices->get($voidId)->status->value, 'an invoice with no money is voided');
-wfohq_same('payment.invoice_void', wfohq_error_code(static fn () => $payments->record($voidId, '1', 'cash', 'C-VOID', '2027-06-10')), 'no payment on a void invoice');
+wfohq_same('payment.invoice_void', wfohq_error_code(static fn () => $payments->record($voidId, '1', 'cash', 'C-VOID-' . $run, '2027-06-10')), 'no payment on a void invoice');
 $second = $invoices->issueInitial($sub($other)->id, 'after void');
 wfohq_check($invoices->get($second)->number !== $invoices->get($voidId)->number, 'a new number after a void');
 
@@ -205,7 +206,7 @@ $clock->set('2027-07-09 08:00:00');
 $tick->tick(true);
 $trialInvoice = $invoiceRepo->liveInitial($sub($trialCo)->id);
 wfohq_check($trialInvoice !== null, 'the first invoice is issued a week before the trial ends');
-$r = $payments->record($trialInvoice->id, '1500', 'wallet', 'W-TRIAL', '2027-07-09');
+$r = $payments->record($trialInvoice->id, '1500', 'wallet', 'W-TRIAL-' . $run, '2027-07-09');
 $s = $sub($trialCo);
 wfohq_same(['restarted', '2027-07-14 21:00:00'], [$r['effect'], $s->periodStart?->format('Y-m-d H:i:s')], 'paid during the trial: the period starts when the trial ends');
 
@@ -240,12 +241,12 @@ $otherDb->query('START TRANSACTION');
 $otherDb->query($otherDb->prepare("SELECT id FROM {$p}subscriptions WHERE id = %d FOR UPDATE", $sub($lockCo)->id)); // phpcs:ignore
 $wpdb->query('SET SESSION innodb_lock_wait_timeout = 1');
 $wpdb->suppress_errors(true);
-$blocked = wfohq_throws(static fn () => $payments->record($lockInvoice, '1500', 'cash', 'LOCK-1', '2027-07-09'));
+$blocked = wfohq_throws(static fn () => $payments->record($lockInvoice, '1500', 'cash', 'LOCK-1-' . $run, '2027-07-09'));
 $wpdb->suppress_errors(false);
 $otherDb->query('ROLLBACK');
 $wpdb->query('SET SESSION innodb_lock_wait_timeout = 50');
 wfohq_check($blocked instanceof \WfoHq\Platform\Errors\StorageError, 'recording waits for the subscription lock');
-wfohq_same(0, (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$p}payments WHERE source_ref = %s", 'LOCK-1')), 'and nothing was saved'); // phpcs:ignore
+wfohq_same(0, (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$p}payments WHERE source_ref = %s", 'LOCK-1-' . $run)), 'and nothing was saved'); // phpcs:ignore
 
 // 13. A licence check can be the last step: the hook starts the first period (real services, real clock).
 $hookCo = $plugin->companies()->add(NewCompany::from('hook-' . strtolower(wp_generate_password(8, false)), 'Hook', 'h@example.com', '', '', ''), $versionId, 'monthly');
