@@ -44,9 +44,8 @@ final class EffectApplier
         if (($effect->kind === Effect::ACTIVATED || $effect->kind === Effect::RESTARTED) && $effect->start !== null && $effect->end !== null && $effect->anchor !== null
             && $effect->planVersionId !== null && $effect->cycle !== null) {
             $this->subscriptions->startPeriod($s, $effect->start, $effect->end, $effect->anchor, $effect->planVersionId, $effect->cycle, $cause);
-            if ($invoice->kind === InvoiceKind::Initial || $invoice->coversStart === null) {
-                $this->invoices->setCovers($invoice->id, $effect->start, $effect->end, $now);
-            }
+            // The invoice shows the period it paid for (a renewal paid while suspended restarts from today).
+            $this->invoices->setCovers($invoice->id, $effect->start, $effect->end, $now);
         } elseif ($effect->kind === Effect::EXTENDED && $effect->expectedEnd !== null && $effect->end !== null && $effect->planVersionId !== null && $effect->cycle !== null) {
             $this->subscriptions->extendCoverage($s, $effect->expectedEnd, $effect->end, $effect->planVersionId, $effect->cycle, $cause);
         }
@@ -56,7 +55,21 @@ final class EffectApplier
         $this->audit->record('invoice.effect_applied', 'invoice', $invoice->id, [
             'number' => $invoice->number, 'subscription_id' => $s->id, 'effect' => $effect->kind, 'before' => $before, 'after' => $afterSnap,
         ]);
+        if ($effect->kind === Effect::REVIEW) {
+            $this->audit->record('invoice.needs_review', 'invoice', $invoice->id, [
+                'number' => $invoice->number, 'subscription_id' => $s->id, 'note' => 'paid, but it no longer fits the paid period: its money is kept as credit',
+            ]);
+        }
         return $effect->kind;
+    }
+
+    /**
+     * @param list<int> $invoiceIds
+     * @return list<int> those whose payment was set aside for review
+     */
+    public function reviewed(array $invoiceIds): array
+    {
+        return $this->effects->reviewed($invoiceIds);
     }
 
     /** @return array<string, mixed> */

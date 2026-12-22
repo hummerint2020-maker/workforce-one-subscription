@@ -16,6 +16,23 @@ final class Balance
     }
 
     /**
+     * How much of one payment can still be refunded: what is left of it after its refunds, and never more than the
+     * money still on the invoice (credit moved to another invoice has been used there).
+     *
+     * @param list<Payment> $payments every row of the payment's invoice
+     */
+    public static function refundable(Payment $payment, array $payments): int
+    {
+        $onInvoice = 0;
+        foreach ($payments as $row) {
+            if ($row->kind !== PaymentKind::CreditIn) {
+                $onInvoice += $row->amountMinor;
+            }
+        }
+        return max(0, min($payment->amountMinor - self::refundedFrom($payment->id, $payments), $onInvoice));
+    }
+
+    /**
      * Money refunded so far against one payment (a positive number).
      *
      * @param list<Payment> $payments

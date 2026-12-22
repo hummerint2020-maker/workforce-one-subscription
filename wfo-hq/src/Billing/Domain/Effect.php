@@ -8,7 +8,8 @@ use WfoHq\Subscriptions\Domain\BillingCycle;
  * What a paid invoice does to its subscription (EffectRule). kind:
  *  activated / restarted: a period from $start to $end; extended: period_end moves from $expectedEnd to $end;
  *  none_cancelled: money kept, coverage untouched; wait: not yet (the first period waits for setup);
- *  review: nothing (the invoice no longer fits the subscription: the payment stays as credit and Ahmed looks at it).
+ *  review: coverage untouched (the invoice no longer fits the subscription); the effect row marks it, so its money
+ *  counts as credit for the next invoice, and Ahmed is told.
  */
 final class Effect
 {
@@ -30,9 +31,9 @@ final class Effect
     ) {
     }
 
-    /** Whether it changes the subscription and gets an effect row. */
+    /** Whether it is final and gets an effect row (wait is not: it is decided again later). */
     public function applies(): bool
     {
-        return in_array($this->kind, [self::ACTIVATED, self::EXTENDED, self::RESTARTED, self::NONE_CANCELLED], true);
+        return in_array($this->kind, [self::ACTIVATED, self::EXTENDED, self::RESTARTED, self::NONE_CANCELLED, self::REVIEW], true);
     }
 }

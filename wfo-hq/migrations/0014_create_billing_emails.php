@@ -23,6 +23,8 @@ return static function (Db $db): void {
             subject VARCHAR(190) NOT NULL,
             body MEDIUMTEXT NOT NULL,
             status VARCHAR(10) NOT NULL,
+            to_customer TINYINT(1) NOT NULL DEFAULT 1,
+            claimed_at DATETIME NULL,
             attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
             last_error VARCHAR(255) NOT NULL DEFAULT '',
             created_at DATETIME NOT NULL,

@@ -112,6 +112,10 @@ final class BillingTest extends TestCase
         self::assertSame(BillingState::Limited, $next[0]);
         self::assertEquals(self::utc('2027-02-08'), $next[1]);
         self::assertNull(Standing::next($paid, $d, self::utc('2027-04-01')));
+        // Grace days count on the Cairo calendar: summer time ends on 28 October 2027, the boundary stays at 00:00 Cairo.
+        $october = self::sub(SubscriptionStatus::Active, '2027-10-24 21:00:00');
+        self::assertEquals(self::cairo('2027-11-01 00:00'), Standing::plus($october->periodEnd, 7));
+        self::assertSame(BillingState::PastDue, Standing::of($october, $d, self::cairo('2027-10-31 23:30')));
         $this->expectException(\InvalidArgumentException::class);
         new BillingDurations(-1, 30);
     }
@@ -173,6 +177,10 @@ final class BillingTest extends TestCase
         self::assertSame(15000, Balance::refundedFrom(1, $payments));
         self::assertSame(0, Balance::refundedFrom(2, $payments));
         self::assertSame(-5000, Balance::of(100000, [$p(4, PaymentKind::Payment, 105000)]));
+        self::assertSame(45000, Balance::refundable($payments[0], $payments));
+        // 500 of an overpayment moved to the next invoice as credit cannot be refunded from this one too.
+        $moved = [$p(5, PaymentKind::Payment, 150000), $p(6, PaymentKind::CreditOut, -50000)];
+        self::assertSame(100000, Balance::refundable($moved[0], $moved));
     }
 
     public function testSourceRefAndInvoiceNumber(): void

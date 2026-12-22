@@ -119,17 +119,17 @@ final class InvoiceService
     public function void(int $invoiceId, string $reason): void
     {
         $reason = Reason::check($reason);
-        $this->transaction->run(function () use ($invoiceId, $reason): void {
-            $peek = $this->invoices->find($invoiceId);
-            if ($peek === null) {
-                throw new DomainError('invoice.not_found', 'That invoice does not exist.');
-            }
+        $peek = $this->invoices->find($invoiceId); // before the transaction: see PaymentService::record()
+        if ($peek === null) {
+            throw new DomainError('invoice.not_found', 'That invoice does not exist.');
+        }
+        $this->transaction->run(function () use ($peek, $invoiceId, $reason): void {
             $this->subscriptions->lockForBilling($peek->subscriptionId);
             $invoice = $this->invoices->find($invoiceId, true);
             if ($invoice === null || $invoice->status === InvoiceStatus::Void) {
                 throw new DomainError('invoice.already_void', 'This invoice is already void.');
             }
-            $payments = $this->payments->forInvoice($invoice->id);
+            $payments = $this->payments->forInvoice($invoice->id, true);
             if ($payments !== [] || $invoice->status === InvoiceStatus::Paid) {
                 throw new DomainError('invoice.has_money', 'Money was recorded on this invoice, so it cannot be voided. Refund it first if needed.');
             }
@@ -167,9 +167,11 @@ final class InvoiceService
     {
         $credit = 0;
         $live = $this->invoices->liveForSubscription($subscriptionId);
-        $payments = $this->payments->forInvoices(array_map(static fn (Invoice $i): int => $i->id, $live));
+        $ids = array_map(static fn (Invoice $i): int => $i->id, $live);
+        $payments = $this->payments->forInvoices($ids);
+        $reviewed = $this->effects->reviewed($ids);
         foreach ($live as $invoice) {
-            $balance = Balance::of($invoice->amountMinor, $payments[$invoice->id] ?? []);
+            $balance = Balance::of(in_array($invoice->id, $reviewed, true) ? 0 : $invoice->amountMinor, $payments[$invoice->id] ?? []);
             if ($balance < 0) {
                 $credit -= $balance;
             }
@@ -224,7 +226,9 @@ final class InvoiceService
     private function applyCredit(Subscription $s, int $newId): void
     {
         $live = $this->invoices->liveForSubscription($s->id, true);
-        $payments = $this->payments->forInvoices(array_map(static fn (Invoice $i): int => $i->id, $live));
+        $ids = array_map(static fn (Invoice $i): int => $i->id, $live);
+        $payments = $this->payments->forInvoices($ids, true);
+        $reviewed = $this->effects->reviewed($ids); // their payment changed nothing: all of it is credit
         $target = null;
         foreach ($live as $invoice) {
             if ($invoice->id === $newId) {
@@ -240,7 +244,7 @@ final class InvoiceService
             if ($due <= 0 || $from->id === $newId) {
                 continue;
             }
-            $credit = -Balance::of($from->amountMinor, $payments[$from->id] ?? []);
+            $credit = -Balance::of(in_array($from->id, $reviewed, true) ? 0 : $from->amountMinor, $payments[$from->id] ?? []);
             if ($credit <= 0) {
                 continue;
             }

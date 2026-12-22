@@ -60,20 +60,23 @@ final class PaymentService
         $ref = SourceRef::normalise($sourceRef);
         $received = $this->receivedAt($receivedOn);
         $note = mb_substr(trim($note), 0, 255);
-        return $this->transaction->run(function () use ($invoiceId, $amountMinor, $methodValue, $ref, $received, $note): array {
-            $peek = $this->invoices->find($invoiceId);
-            if ($peek === null) {
-                throw new DomainError('invoice.not_found', 'That invoice does not exist.');
-            }
+        // Read which subscription to lock before the transaction starts: inside it, a plain read would fix the snapshot
+        // before the lock wait, and rows committed meanwhile would stay invisible. After the lock, payments are read
+        // with locking reads.
+        $peek = $this->invoices->find($invoiceId);
+        if ($peek === null) {
+            throw new DomainError('invoice.not_found', 'That invoice does not exist.');
+        }
+        return $this->transaction->run(function () use ($peek, $invoiceId, $amountMinor, $methodValue, $ref, $received, $note): array {
             $s = $this->subscriptions->lockForBilling($peek->subscriptionId);
             $invoice = $this->invoices->find($invoiceId, true);
             if ($invoice === null || $invoice->status === InvoiceStatus::Void) {
                 throw new DomainError('payment.invoice_void', 'This invoice is void; record the payment on a live invoice.');
             }
-            $existing = $this->payments->bySourceRef('manual', $ref);
+            $existing = $this->payments->bySourceRef('manual', $ref, true);
             if ($existing !== null) {
                 if ($existing->invoiceId === $invoice->id && $existing->amountMinor === $amountMinor) {
-                    $balance = Balance::of($invoice->amountMinor, $this->payments->forInvoice($invoice->id));
+                    $balance = Balance::of($invoice->amountMinor, $this->payments->forInvoice($invoice->id, true));
                     return ['payment_id' => $existing->id, 'balance_minor' => $balance, 'effect' => '', 'replayed' => true];
                 }
                 throw new DomainError('payment.ref_used', 'A payment with this reference is already recorded (on another invoice or with another amount).');
@@ -88,7 +91,7 @@ final class PaymentService
             if ($id === null) {
                 throw new DomainError('payment.ref_used', 'A payment with this reference is already recorded.');
             }
-            $balance = Balance::of($invoice->amountMinor, $this->payments->forInvoice($invoice->id));
+            $balance = Balance::of($invoice->amountMinor, $this->payments->forInvoice($invoice->id, true));
             $this->audit->record('payment.recorded', 'payment', $id, [
                 'invoice_id' => $invoice->id, 'number' => $invoice->number, 'amount_minor' => $amountMinor, 'method' => $methodValue->value,
                 'source' => 'manual', 'source_ref' => $ref, 'balance_after_minor' => $balance,
@@ -122,18 +125,18 @@ final class PaymentService
         }
         $ref = SourceRef::normalise($sourceRef);
         $reason = Reason::check($reason);
-        return $this->transaction->run(function () use ($paymentId, $amountMinor, $ref, $reason): int {
-            $peek = $this->payments->find($paymentId);
-            if ($peek === null) {
-                throw new DomainError('payment.not_found', 'That payment does not exist.');
-            }
+        $peek = $this->payments->find($paymentId);
+        if ($peek === null) {
+            throw new DomainError('payment.not_found', 'That payment does not exist.');
+        }
+        return $this->transaction->run(function () use ($peek, $paymentId, $amountMinor, $ref, $reason): int {
             $s = $this->subscriptions->lockForBilling($peek->subscriptionId);
             $invoice = $this->invoices->find($peek->invoiceId, true);
             $payment = $this->payments->find($paymentId, true);
             if ($invoice === null || $payment === null || $payment->kind !== PaymentKind::Payment) {
                 throw new DomainError('payment.not_refundable', 'Only a payment received can be refunded.');
             }
-            $left = $payment->amountMinor - Balance::refundedFrom($payment->id, $this->payments->forInvoice($invoice->id));
+            $left = Balance::refundable($payment, $this->payments->forInvoice($invoice->id, true));
             if ($amountMinor > $left) {
                 throw new DomainError('payment.refund_too_large', sprintf('At most %s can still be refunded from this payment.', Minor::format($left)));
             }

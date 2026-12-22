@@ -257,6 +257,62 @@ $checkedIn($hookCo);
 do_action('wfohq_licence_checked', $hookCo);
 wfohq_same('active', $plugin->subscriptions()->liveForCompany($hookCo)->status->value, 'after the first check the first period starts');
 
+// 15. Credit moved to another invoice cannot be refunded again.
+$clock->set('2027-08-02 08:00:00');
+$creditCo = $newCompany('credit');
+$creditInitial = $invoices->issueInitial($sub($creditCo)->id, 'credit test');
+$over = $payments->record($creditInitial, '2000', 'bank_transfer', 'OVER-' . $run, '2027-08-02');
+wfohq_same(-50000, $over['balance_minor'], 'paid 500 EGP over the first invoice');
+$checkedIn($creditCo);
+$companies->confirmAdminAccess($creditCo, 'credit test');
+wfohq_same('activated', $activation->tryActivate($creditCo), 'the first period starts');
+$creditRenewal = $invoices->issueRenewal($sub($creditCo)->id, false, 'credit test renewal');
+$renewalRows = $paymentRepo->forInvoice($creditRenewal);
+wfohq_same(['credit_in', 50000], [$renewalRows[0]->kind->value ?? null, $renewalRows[0]->amountMinor ?? null], 'the 500 EGP moves to the renewal invoice');
+wfohq_same('payment.refund_too_large', wfohq_error_code(static fn () => $payments->refund($over['payment_id'], '2000', 'BACK-ALL-' . $run, 'all of it')), 'the whole payment cannot be refunded once 500 of it paid the renewal');
+wfohq_check(wfohq_throws(static fn () => $payments->refund($over['payment_id'], '1500', 'BACK-SOME-' . $run, 'what is left')) === null, 'the 1,500 still on the first invoice can be refunded');
+
+// 16. A paid invoice that no longer fits the period changes nothing and its money becomes credit.
+$s = $sub($creditCo);
+$stale = $creditRenewal; // still owes 1,000 EGP after the credit
+$wpdb->query($wpdb->prepare("UPDATE {$p}subscriptions SET period_end = DATE_ADD(period_end, INTERVAL 1 MONTH) WHERE id = %d", $s->id)); // phpcs:ignore -- the period moved some other way
+$endBefore = $sub($creditCo)->periodEnd?->format('Y-m-d H:i:s');
+$r = $payments->record($stale, '1000', 'cash', 'STALE-' . $run, '2027-08-02');
+wfohq_same(['review', $endBefore], [$r['effect'], $sub($creditCo)->periodEnd?->format('Y-m-d H:i:s')], 'the period is left alone');
+wfohq_same(1, wfohq_audit_count('invoice.needs_review', 'invoice', $stale), 'invoice.needs_review logged');
+wfohq_same(150000, $invoices->creditOf($s->id), 'all 1,500 EGP on it (the 1,000 paid and the 500 credit) is kept as credit');
+
+// 17. A first invoice paid before setup still counts when a trial is started by hand.
+$trial2 = $newCompany('trial2');
+$t2Invoice = $invoices->issueInitial($sub($trial2)->id, 'trial strand test');
+wfohq_same('wait', $payments->record($t2Invoice, '1500', 'cash', 'T2-' . $run, '2027-08-02')['effect'], 'paid before setup: the period waits');
+$subs->changeStatus($sub($trial2)->id, 'trial', 'trial after payment', new DateTimeImmutable('2027-08-16 08:00:00', new DateTimeZone('UTC')));
+$checkedIn($trial2);
+$companies->confirmAdminAccess($trial2, 'trial strand test');
+wfohq_same('activated', $activation->tryActivate($trial2), 'the trial is set up');
+wfohq_same('2027-08-15 21:00:00', $sub($trial2)->periodStart?->format('Y-m-d H:i:s'), 'and the paid period starts when the trial ends');
+
+// 18. The billing button applies only while automation is on, under the run lock.
+$realCron = new \WfoHq\Billing\Infrastructure\BillingCron($plugin->billingTick(), $plugin->billingOutbox(), $plugin->invoices(), new WpdbPaymentRepository($db), new WpdbEffectRepository($db), new \WfoHq\Billing\Infrastructure\BillingSettingsReader(), $db, $plugin->clock());
+update_option('wfohq_billing_automation', '0');
+$report = $realCron->runOnce(true);
+wfohq_same(false, $report['apply'] ?? null, 'asking to apply with automation off is only a dry run');
+$wpdb->get_var("SELECT GET_LOCK('wfohq_billing_tick', 0)");
+$otherDb2 = new wpdb(DB_USER, DB_PASSWORD, DB_NAME, DB_HOST);
+wfohq_same('0', (string) $otherDb2->get_var("SELECT GET_LOCK('wfohq_billing_tick', 0)"), 'a second run cannot take the lock');
+$wpdb->get_var("SELECT RELEASE_LOCK('wfohq_billing_tick')");
+
+// 19. Emails queued while sending was on stay unsent once it is switched off; a send that died is tried again.
+$settings->customer = true;
+$dedupe = 'off-test-' . $run;
+$outbox->queue('payment_received', $dedupe, 'y@example.com', ['company' => 'Y', 'number' => 'N', 'amount' => '1', 'currency' => 'EGP'], null, null);
+$settings->customer = false;
+$outbox->deliver(500, $ok);
+wfohq_same('suppressed', $wpdb->get_var($wpdb->prepare("SELECT status FROM {$p}billing_emails WHERE dedupe = %s", $dedupe)), 'switched off before the run: not sent'); // phpcs:ignore
+$wpdb->insert($p . 'billing_emails', ['kind' => 'test', 'dedupe' => 'stale-' . $run, 'recipient' => 'z@example.com', 'subject' => 'S', 'body' => 'B', 'status' => 'sending', 'to_customer' => 0, 'attempts' => 1, 'claimed_at' => $clock->now()->modify('-2 hours')->format('Y-m-d H:i:s'), 'created_at' => $clock->now()->format('Y-m-d H:i:s')]);
+$outbox->deliver(500, $ok);
+wfohq_same('sent', $wpdb->get_var($wpdb->prepare("SELECT status FROM {$p}billing_emails WHERE dedupe = %s", 'stale-' . $run)), 'a send that never finished is sent on a later run'); // phpcs:ignore
+
 // 14. Only HQ managers reach the billing forms.
 wfohq_die_throws();
 $subscriber = wp_insert_user(['user_login' => 'billsub' . wp_generate_password(5, false), 'user_pass' => wp_generate_password(20), 'role' => 'subscriber']);

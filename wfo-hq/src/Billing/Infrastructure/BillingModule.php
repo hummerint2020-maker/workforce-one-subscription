@@ -14,7 +14,8 @@ final class BillingModule
             (new BillingPanel($plugin->invoices(), $plugin->payments(), $plugin->activation(), $plugin->subscriptions(), $plugin->companies(), $plugin->clock()))->render($companyId);
         }, 15);
 
-        $actions = static fn (): BillingActions => new BillingActions($plugin->invoices(), $plugin->payments(), $plugin->activation(), $plugin->companies(), $plugin->billingTick(), $plugin->billingOutbox());
+        $cron = static fn (): BillingCron => new BillingCron($plugin->billingTick(), $plugin->billingOutbox(), $plugin->invoices(), new WpdbPaymentRepository($plugin->db()), new WpdbEffectRepository($plugin->db()), new BillingSettingsReader(), $plugin->db(), $plugin->clock());
+        $actions = static fn (): BillingActions => new BillingActions($plugin->invoices(), $plugin->payments(), $plugin->activation(), $plugin->companies(), $cron(), $plugin->billingOutbox());
         foreach ([
             'wfohq_payment_record' => 'recordPayment',
             'wfohq_payment_refund' => 'refund',
@@ -48,7 +49,6 @@ final class BillingModule
             }
         });
 
-        $cron = static fn (): BillingCron => new BillingCron($plugin->billingTick(), $plugin->billingOutbox(), $plugin->invoices(), new WpdbPaymentRepository($plugin->db()), new BillingSettingsReader(), $plugin->db(), $plugin->clock());
         add_action(BillingCron::TICK, static function () use ($cron): void {
             $cron()->run();
         });

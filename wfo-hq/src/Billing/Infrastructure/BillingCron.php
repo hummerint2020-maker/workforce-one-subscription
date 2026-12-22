@@ -3,6 +3,7 @@
 namespace WfoHq\Billing\Infrastructure;
 
 use WfoHq\Billing\Application\BillingTickService;
+use WfoHq\Billing\Application\EffectRepository;
 use WfoHq\Billing\Application\EmailOutbox;
 use WfoHq\Billing\Application\InvoiceService;
 use WfoHq\Billing\Application\PaymentRepository;
@@ -28,6 +29,7 @@ final class BillingCron
         private readonly EmailOutbox $outbox,
         private readonly InvoiceService $invoices,
         private readonly PaymentRepository $payments,
+        private readonly EffectRepository $effects,
         private readonly BillingSettingsReader $settings,
         private readonly Db $db,
         private readonly Clock $clock,
@@ -53,21 +55,35 @@ final class BillingCron
 
     public function run(): void
     {
-        if (!Migrations::isCurrent()) {
-            return;
-        }
-        if ((int) $this->db->var('SELECT GET_LOCK(%s, 0)', self::LOCK) !== 1) {
-            return;
-        }
         try {
-            $report = $this->tick->tick($this->settings->automationOn());
-            update_option(BillingSettingsReader::LAST_TICK, $report, false);
-            foreach ($report['errors'] as $error) {
+            $report = $this->runOnce($this->settings->automationOn());
+            foreach ($report['errors'] ?? [] as $error) {
                 error_log('Workforce One HQ billing: ' . $error); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
             }
-            $this->outbox->deliver(50, new WpMailSender());
         } catch (\Throwable $e) {
             error_log('Workforce One HQ: billing run failed: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+        }
+    }
+
+    /**
+     * One billing run under the lock: the hourly job and Ahmed's button both come here. Applies only when automation
+     * is on, whatever the caller asked. null when another run holds the lock or the database is behind the code.
+     *
+     * @return array{apply: bool, at: string, looked_at: int, actions: list<string>, errors: list<string>}|null
+     */
+    public function runOnce(bool $apply): ?array
+    {
+        if (!Migrations::isCurrent()) {
+            return null;
+        }
+        if ((int) $this->db->var('SELECT GET_LOCK(%s, 0)', self::LOCK) !== 1) {
+            return null;
+        }
+        try {
+            $report = $this->tick->tick($apply && $this->settings->automationOn());
+            update_option(BillingSettingsReader::LAST_TICK, $report, false);
+            $this->outbox->deliver(50, new WpMailSender());
+            return $report;
         } finally {
             $this->db->var('SELECT RELEASE_LOCK(%s)', self::LOCK);
         }
@@ -94,6 +110,7 @@ final class BillingCron
             $lines = [
                 sprintf('Invoices waiting for payment: %d (of them overdue: %d)', $waiting['total'], $overdue['total']),
                 sprintf('Money recorded in the last 24 hours: %s EGP in %d entries', Minor::format($received), $count),
+                sprintf('Paid invoices that no longer fit the paid period (kept as credit, please look): %d', $this->effects->reviewedSince($now->modify('-1 day'))),
                 sprintf('Billing emails that could not be sent: %d', $this->outbox->failedCount()),
                 sprintf('Errors in the last billing run: %d', $errors),
                 sprintf('Billing automation: %s', $this->settings->automationOn() ? 'on' : 'off (dry run)'),

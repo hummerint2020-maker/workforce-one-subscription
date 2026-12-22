@@ -27,26 +27,26 @@ final class WpdbPaymentRepository implements PaymentRepository
         return $row === null ? null : self::payment($row);
     }
 
-    public function bySourceRef(string $source, string $sourceRef): ?Payment
+    public function bySourceRef(string $source, string $sourceRef, bool $forUpdate = false): ?Payment
     {
-        $row = $this->db->row('SELECT ' . self::COLUMNS . ' FROM %i WHERE source = %s AND source_ref = %s', $this->db->table('payments'), $source, $sourceRef);
+        $row = $this->db->row('SELECT ' . self::COLUMNS . ' FROM %i WHERE source = %s AND source_ref = %s' . ($forUpdate ? ' FOR UPDATE' : ''), $this->db->table('payments'), $source, $sourceRef);
         return $row === null ? null : self::payment($row);
     }
 
-    public function forInvoice(int $invoiceId): array
+    public function forInvoice(int $invoiceId, bool $forUpdate = false): array
     {
-        $rows = $this->db->rows('SELECT ' . self::COLUMNS . ' FROM %i WHERE invoice_id = %d ORDER BY id', $this->db->table('payments'), $invoiceId);
+        $rows = $this->db->rows('SELECT ' . self::COLUMNS . ' FROM %i WHERE invoice_id = %d ORDER BY id' . ($forUpdate ? ' FOR UPDATE' : ''), $this->db->table('payments'), $invoiceId);
         return array_map([self::class, 'payment'], $rows);
     }
 
-    public function forInvoices(array $invoiceIds): array
+    public function forInvoices(array $invoiceIds, bool $forUpdate = false): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $invoiceIds))));
         if ($ids === []) {
             return [];
         }
         $placeholders = implode(',', array_fill(0, count($ids), '%d'));
-        $rows = $this->db->rows('SELECT ' . self::COLUMNS . " FROM %i WHERE invoice_id IN ({$placeholders}) ORDER BY id", $this->db->table('payments'), ...$ids);
+        $rows = $this->db->rows('SELECT ' . self::COLUMNS . " FROM %i WHERE invoice_id IN ({$placeholders}) ORDER BY id" . ($forUpdate ? ' FOR UPDATE' : ''), $this->db->table('payments'), ...$ids);
         $out = [];
         foreach ($rows as $row) {
             $payment = self::payment($row);

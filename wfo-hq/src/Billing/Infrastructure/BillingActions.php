@@ -3,7 +3,6 @@
 namespace WfoHq\Billing\Infrastructure;
 
 use WfoHq\Billing\Application\ActivationService;
-use WfoHq\Billing\Application\BillingTickService;
 use WfoHq\Billing\Application\EmailOutbox;
 use WfoHq\Billing\Application\InvoiceService;
 use WfoHq\Billing\Application\PaymentService;
@@ -24,7 +23,7 @@ final class BillingActions
         private readonly PaymentService $payments,
         private readonly ActivationService $activation,
         private readonly CompanyService $companies,
-        private readonly BillingTickService $tick,
+        private readonly BillingCron $cron,
         private readonly EmailOutbox $outbox,
     ) {
     }
@@ -110,14 +109,12 @@ final class BillingActions
     public function runNow(): void
     {
         AdminAction::run('wfohq_billing_run', function (Input $in): string {
-            $apply = $in->bool('apply');
-            $report = $this->tick->tick($apply);
-            update_option(BillingSettingsReader::LAST_TICK, $report, false);
-            if ($apply) {
-                $this->outbox->deliver(50, new WpMailSender());
+            $report = $this->cron->runOnce($in->bool('apply'));
+            if ($report === null) {
+                throw new DomainError('billing.busy', 'Another billing run is going on (or the database is being updated). Try again in a minute.');
             }
             return sprintf(
-                $apply ? __('Billing ran: %1$d subscriptions looked at, %2$d actions, %3$d errors.', 'wfo-hq') : __('Dry run: %1$d subscriptions looked at, %2$d actions it would take, %3$d errors. Nothing was changed.', 'wfo-hq'),
+                $report['apply'] ? __('Billing ran: %1$d subscriptions looked at, %2$d actions, %3$d errors.', 'wfo-hq') : __('Dry run: %1$d subscriptions looked at, %2$d actions it would take, %3$d errors. Nothing was changed.', 'wfo-hq'),
                 $report['looked_at'],
                 count($report['actions']),
                 count($report['errors'])
@@ -165,7 +162,7 @@ final class BillingActions
             'extended' => ' ' . __('The paid period was extended.', 'wfo-hq'),
             'restarted' => ' ' . __('A new period started today.', 'wfo-hq'),
             'wait' => ' ' . __('The first period starts once the site has checked in and the admin has access.', 'wfo-hq'),
-            'review' => ' ' . __('The paid period was not changed automatically: check the dates and set them by hand.', 'wfo-hq'),
+            'review' => ' ' . __('This invoice no longer fits the paid period, so the period was not changed and the money is kept as credit for the next invoice. Check the dates.', 'wfo-hq'),
             'none_cancelled' => ' ' . __('The subscription is cancelled, so nothing else changed.', 'wfo-hq'),
             default => '',
         };

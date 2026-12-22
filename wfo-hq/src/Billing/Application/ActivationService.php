@@ -62,14 +62,19 @@ final class ActivationService
                 return 'not_billing';
             }
             $s = $this->subscriptions->lockForBilling($live->id);
-            if ($s->activatedAt !== null || $s->periodEnd !== null) {
+            if ($s->periodEnd !== null) {
                 return 'done';
+            }
+            if ($s->activatedAt !== null) {
+                // A trial already set up: a first invoice paid before the trial started still has to count.
+                return $this->applyPaidInitial($s, $actor) ? 'activated' : 'done';
             }
             if (!$this->ready($companyId, $s)) {
                 return 'waiting';
             }
             if ($s->status === SubscriptionStatus::Trial) {
                 $this->subscriptions->markActivated($s, 'setup complete');
+                $this->applyPaidInitial($this->subscriptions->lockForBilling($s->id), $actor);
                 return 'activated';
             }
             if ($s->status !== SubscriptionStatus::PendingSetup) {
@@ -81,5 +86,18 @@ final class ActivationService
             }
             return $this->effects->applyOnce($initial, $s, true, $actor) === 'activated' ? 'activated' : 'waiting';
         });
+    }
+
+    /** Applies a paid first invoice whose effect waited (paid before setup, then a trial was started by hand). */
+    private function applyPaidInitial(Subscription $s, int $actor): bool
+    {
+        if ($s->status !== SubscriptionStatus::Trial) {
+            return false;
+        }
+        $initial = $this->invoices->liveInitial($s->id, true);
+        if ($initial === null || $initial->status !== InvoiceStatus::Paid) {
+            return false;
+        }
+        return $this->effects->applyOnce($initial, $s, true, $actor) !== '';
     }
 }

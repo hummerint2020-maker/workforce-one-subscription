@@ -141,7 +141,9 @@ final class InvoicesPage
         self::row(__('Still owed', 'wfo-hq'), Minor::format(max(0, $balance)) . ' EGP' . ($balance < 0 ? ' · ' . sprintf(__('%s EGP paid over the total, kept as credit for the next invoice', 'wfo-hq'), Minor::format(-$balance)) : ''));
         $effect = $this->effects->find($invoice->id);
         if ($effect !== null) {
-            self::row(__('What payment changed', 'wfo-hq'), $effect['effect'] . ' · ' . Time::show($effect['applied_at']) . self::periodChange($effect['before'], $effect['after']));
+            self::row(__('What payment changed', 'wfo-hq'), $effect['effect'] === 'review'
+                ? __('Nothing: this invoice no longer fits the paid period, so its money is kept as credit for the next invoice. Check the dates and change them by hand if needed.', 'wfo-hq')
+                : $effect['effect'] . ' · ' . Time::show($effect['applied_at']) . self::periodChange($effect['before'], $effect['after']));
         }
         echo '</table>';
 
@@ -164,7 +166,7 @@ final class InvoicesPage
                 esc_html(Time::show(Dates::toDb($payment->receivedAt), 'Y-m-d')),
                 esc_html($payment->note)
             );
-            $left = $payment->amountMinor - Balance::refundedFrom($payment->id, $payments);
+            $left = Balance::refundable($payment, $payments);
             if ($payment->kind === PaymentKind::Payment && $left > 0) {
                 echo '<details><summary>' . esc_html__('Refund', 'wfo-hq') . '</summary><form method="post" action="' . esc_url(AdminAction::url()) . '">';
                 AdminAction::field('wfohq_payment_refund_' . $payment->id, 'wfohq_payment_refund');

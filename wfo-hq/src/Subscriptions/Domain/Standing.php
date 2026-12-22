@@ -60,6 +60,8 @@ final class Standing
         if ($date === null) {
             throw new \LogicException('No date to add days to.');
         }
-        return $date->modify('+' . $days . ' days');
+        // Whole days on the Cairo calendar, so a boundary at 00:00 Cairo stays at 00:00 Cairo across summer time.
+        $cairo = $date->setTimezone(new \DateTimeZone(BillingPeriod::ZONE));
+        return $cairo->modify('+' . $days . ' days')->setTimezone(new \DateTimeZone('UTC'));
     }
 }

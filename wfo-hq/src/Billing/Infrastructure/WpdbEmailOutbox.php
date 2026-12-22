@@ -17,19 +17,35 @@ final class WpdbEmailOutbox implements EmailOutboxRepository
         return $this->db->insertUnlessDuplicate($this->db->table('billing_emails'), $row) !== null;
     }
 
-    public function due(int $limit, int $maxAttempts): array
+    public function due(int $limit, int $maxAttempts, \DateTimeImmutable $staleBefore): array
     {
         return $this->db->rows(
-            "SELECT id, recipient, subject, body FROM %i WHERE status = 'queued' OR (status = 'failed' AND attempts < %d) ORDER BY id LIMIT %d",
+            "SELECT id, recipient, subject, body, to_customer FROM %i
+            WHERE status = 'queued' OR (status = 'failed' AND attempts < %d) OR (status = 'sending' AND claimed_at < %s AND attempts < %d)
+            ORDER BY id LIMIT %d",
             $this->db->table('billing_emails'),
+            $maxAttempts,
+            Dates::toDb($staleBefore),
             $maxAttempts,
             $limit
         );
     }
 
-    public function claim(int $id): bool
+    public function claim(int $id, \DateTimeImmutable $at): bool
     {
-        return $this->db->exec("UPDATE %i SET status = 'sending', attempts = attempts + 1 WHERE id = %d AND status IN ('queued', 'failed')", $this->db->table('billing_emails'), $id) === 1;
+        $stale = Dates::toDb($at->modify('-30 minutes'));
+        return $this->db->exec(
+            "UPDATE %i SET status = 'sending', attempts = attempts + 1, claimed_at = %s WHERE id = %d AND (status IN ('queued', 'failed') OR (status = 'sending' AND claimed_at < %s))",
+            $this->db->table('billing_emails'),
+            Dates::toDb($at),
+            $id,
+            $stale
+        ) === 1;
+    }
+
+    public function suppress(int $id): void
+    {
+        $this->db->exec("UPDATE %i SET status = 'suppressed' WHERE id = %d AND status IN ('queued', 'failed')", $this->db->table('billing_emails'), $id);
     }
 
     public function markSent(int $id, \DateTimeImmutable $at): void
@@ -44,7 +60,11 @@ final class WpdbEmailOutbox implements EmailOutboxRepository
 
     public function retry(int $id): bool
     {
-        return $this->db->exec("UPDATE %i SET status = 'queued', attempts = 0 WHERE id = %d AND status = 'failed'", $this->db->table('billing_emails'), $id) === 1;
+        return $this->db->exec(
+            "UPDATE %i SET status = 'queued', attempts = 0 WHERE id = %d AND (status = 'failed' OR (status = 'sending' AND claimed_at < UTC_TIMESTAMP() - INTERVAL 30 MINUTE))",
+            $this->db->table('billing_emails'),
+            $id
+        ) === 1;
     }
 
     public function recent(int $limit): array
@@ -54,6 +74,10 @@ final class WpdbEmailOutbox implements EmailOutboxRepository
 
     public function failedCount(): int
     {
-        return (int) $this->db->var("SELECT COUNT(*) FROM %i WHERE status = 'failed' AND attempts >= 3", $this->db->table('billing_emails'));
+        // Out of tries, or a send that never finished.
+        return (int) $this->db->var(
+            "SELECT COUNT(*) FROM %i WHERE (status = 'failed' AND attempts >= 3) OR (status = 'sending' AND claimed_at < UTC_TIMESTAMP() - INTERVAL 30 MINUTE)",
+            $this->db->table('billing_emails')
+        );
     }
 }

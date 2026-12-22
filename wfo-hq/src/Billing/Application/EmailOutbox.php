@@ -40,6 +40,7 @@ final class EmailOutbox
             'subject' => mb_substr($message['subject'], 0, 190),
             'body' => $message['body'],
             'status' => $toCustomer && !$this->settings->customerEmailsOn() ? 'suppressed' : 'queued',
+            'to_customer' => $toCustomer ? 1 : 0,
             'created_at' => Dates::toDb($this->clock->now()),
         ]);
     }
@@ -53,9 +54,15 @@ final class EmailOutbox
     {
         $sent = 0;
         $failed = 0;
-        foreach ($this->outbox->due($limit, self::MAX_ATTEMPTS) as $row) {
+        $now = $this->clock->now();
+        // A send that died half-way (claimed, never marked) is tried again after 30 minutes.
+        foreach ($this->outbox->due($limit, self::MAX_ATTEMPTS, $now->modify('-30 minutes')) as $row) {
             $id = (int) $row['id'];
-            if (!$this->outbox->claim($id)) {
+            if ((string) $row['to_customer'] === '1' && !$this->settings->customerEmailsOn()) {
+                $this->outbox->suppress($id); // queued while emails to companies were on, switched off since
+                continue;
+            }
+            if (!$this->outbox->claim($id, $now)) {
                 continue;
             }
             $error = $mail->send((string) $row['recipient'], (string) $row['subject'], (string) $row['body']);

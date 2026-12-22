@@ -28,6 +28,22 @@ final class WpdbEffectRepository implements EffectRepository
         ], ['%d', '%d', '%s', '%s', '%s', '%s', '%d']);
     }
 
+    public function reviewed(array $invoiceIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $invoiceIds))));
+        if ($ids === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+        $found = $this->db->rows("SELECT invoice_id FROM %i WHERE effect = 'review' AND invoice_id IN ({$placeholders})", $this->db->table('invoice_effects'), ...$ids);
+        return array_map(static fn (array $row): int => (int) $row['invoice_id'], $found);
+    }
+
+    public function reviewedSince(\DateTimeImmutable $since): int
+    {
+        return (int) $this->db->var("SELECT COUNT(*) FROM %i WHERE effect = 'review' AND applied_at >= %s", $this->db->table('invoice_effects'), Dates::toDb($since));
+    }
+
     public function find(int $invoiceId): ?array
     {
         $row = $this->db->row('SELECT effect, before_json, after_json, applied_at FROM %i WHERE invoice_id = %d', $this->db->table('invoice_effects'), $invoiceId);
