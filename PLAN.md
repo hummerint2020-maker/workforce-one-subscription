@@ -142,12 +142,12 @@ docs/tasks/<feature>.md         تصميم كل مرحلة قبل تنفيذها
 
 ## المرحلة 5: تطبيق الأوضاع والحدود في البلجن
 
-- [ ] 5.1 `Gate`: الأوضاع `full` و `limited` و `blocked` و `setup`، ممنوع افتراضيا، على `admin_init` و `rest_pre_dispatch` و `template_redirect`. في `limited` الحضور والانصراف والبريك والتصدير بس.
-- [ ] 5.2 تطبيق `next_mode` في `next_at` من غير اتصال، و `limited` لو `exp` عدّى والاشتراك كان سليم. عطل HQ عمره ما يوقف الحضور.
-- [ ] 5.3 حد الموظفين وحد العمالة اليومية بقفل (`GET_LOCK`) في `EmployeeService::create()` و `update()` والاستيراد.
-- [ ] 5.4 خواص الباقة بـ filter على `pre_option_ews_feature_*` وقفل في صفحة الخواص.
-- [ ] 5.5 شريط التنبيه في wp-admin و `/app/`.
-- [ ] 5.6 flags `--hq-url` و `--license-key-file` في `tools/new_company.sh`.
+- [x] 5.1 `Gate`: الأوضاع `full` و `limited` و `blocked` و `setup`، ممنوع افتراضيا، على `admin_init` و `rest_pre_dispatch` و `template_redirect`. في `limited` الحضور والانصراف والبريك والتصدير بس.
+- [x] 5.2 تطبيق `next_mode` في `next_at` من غير اتصال، و `limited` لو `exp` عدّى والاشتراك كان سليم. عطل HQ عمره ما يوقف الحضور.
+- [x] 5.3 حد الموظفين وحد العمالة اليومية بقفل (`GET_LOCK`) في `EmployeeService::create()` و `update()` والاستيراد.
+- [x] 5.4 خواص الباقة بـ filter على `pre_option_ews_feature_*` وقفل في صفحة الخواص.
+- [x] 5.5 شريط التنبيه في wp-admin و `/app/`.
+- [x] 5.6 flags `--hq-url` و `--license-key-file` في `tools/new_company.sh`.
 
 **شرط القبول:** e2e للأوضاع الأربعة ضد HQ وهمي محلي، من لوحة الإدارة والتطبيق والـ kiosk والاستيراد والـ cron. أدمنين بيضيفوا آخر مكان في نفس اللحظة: واحد بس بيعدّي.
 
