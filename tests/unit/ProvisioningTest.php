@@ -80,4 +80,24 @@ final class ProvisioningTest extends TestCase
         self::assertFalse(JobStatus::NeedsReview->isOpen());
         self::assertNotSame(JobPayload::resultHash('ok', '', 'https://a.b'), JobPayload::resultHash('ok', '', 'https://a.c'));
     }
+
+    /** The same plain-address rule as the agent and new_company.sh: nothing WP-CLI could read as an option. */
+    public function testPlainEmailAndInvitePayload(): void
+    {
+        foreach (['a@b.co', 'ahmed.m+hq@sub.example.com', 'x_y%z@example.org'] as $ok) {
+            self::assertTrue(JobPayload::plainEmail($ok), $ok);
+        }
+        foreach (['--exec=`id`|@x.co', '-x@example.com', 'a$(id)@example.com', "a'b@x.co", 'a@-b.co', 'a@b.c', 'a@b'] as $bad) {
+            self::assertFalse(JobPayload::plainEmail($bad), $bad);
+        }
+        try {
+            JobPayload::forCreate('acme', 'Acme', '--require=/tmp/x@x.co', 'basic');
+            self::fail('an option-like email must be refused');
+        } catch (DomainError $e) {
+            self::assertSame('provisioning.email_invalid', $e->errorCode);
+        }
+        self::assertSame(['slug' => 'acme'], JobPayload::forInvite('acme'));
+        $this->expectException(DomainError::class);
+        JobPayload::forInvite('../etc');
+    }
 }

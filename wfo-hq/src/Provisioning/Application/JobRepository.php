@@ -51,4 +51,7 @@ interface JobRepository
 
     /** Whether the company ever had a job of this type with this status. */
     public function exists(int $companyId, string $type, string $status): bool;
+
+    /** Whether the company ever had a job of this type, in any status. */
+    public function everFor(int $companyId, string $type): bool;
 }

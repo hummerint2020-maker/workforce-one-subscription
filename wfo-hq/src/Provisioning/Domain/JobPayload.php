@@ -19,13 +19,33 @@ final class JobPayload
         if ($name === '' || mb_strlen($name) > 100 || preg_match('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $name) === 1 || str_starts_with($name, '-')) {
             throw new DomainError('provisioning.name_invalid', 'For the server, the company name must be 1-100 characters with no line breaks or control characters. Change the name first.');
         }
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || strlen($email) > 190 || preg_match('/[^\x21-\x7E]/', $email) === 1) {
+        if (!self::plainEmail($email)) {
             throw new DomainError('provisioning.email_invalid', 'The company email is not one the server accepts. Change it first.');
         }
         if (!preg_match('/^[a-z0-9_-]{1,32}$/D', $planCode)) {
             throw new DomainError('provisioning.plan_invalid', 'The plan code is not one the server accepts.');
         }
         return ['slug' => $slug, 'name' => $name, 'admin_email' => $email, 'plan_code' => $planCode];
+    }
+
+    /** @return array{slug: string} an invite job carries the site's slug only; the agent finds the company admin there */
+    public static function forInvite(string $slug): array
+    {
+        if (!preg_match('/^[a-z][a-z0-9-]{1,27}$/D', $slug) || str_ends_with($slug, '-') || str_contains($slug, '--')) {
+            throw new DomainError('provisioning.slug_invalid', 'The company slug does not fit the server rule (2-28 lowercase letters, digits and single dashes).');
+        }
+        return ['slug' => $slug];
+    }
+
+    /**
+     * A plain address only, the rule the agent and new_company.sh apply: the address reaches WP-CLI as an argument,
+     * where anything starting with "-" or holding shell-like characters (which FILTER_VALIDATE_EMAIL allows) must
+     * never get through.
+     */
+    public static function plainEmail(string $email): bool
+    {
+        return strlen($email) <= 190
+            && preg_match('/^[A-Za-z0-9][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,24}$/D', $email) === 1;
     }
 
     /** The site address an agent reports: https, the company's own host under its slug. */

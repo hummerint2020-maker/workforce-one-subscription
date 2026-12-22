@@ -247,6 +247,9 @@ final class AgentApiService
                 'result_hash' => $hash, 'result_at' => Dates::toDb($now), 'finished_at' => $status->isFinal() ? Dates::toDb($now) : null,
                 'review_reason' => $reviewReason, 'stage' => 'done',
             ], $now);
+            if ($job->type === JobType::ResendInvite && $code === 'ok') {
+                $this->companies->markInviteSent($company, $job->id);
+            }
             if ($move === 'live') {
                 $this->companies->moveForProvisioning($company, CompanyStatus::Live, $siteUrl, $job->id, 'site made by the agent');
             } elseif ($move === 'failed') {

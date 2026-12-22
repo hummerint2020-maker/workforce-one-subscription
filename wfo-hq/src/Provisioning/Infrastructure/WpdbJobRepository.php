@@ -133,6 +133,11 @@ final class WpdbJobRepository implements JobRepository
         return $this->db->var('SELECT id FROM %i WHERE company_id = %d AND type = %s AND status = %s LIMIT 1', $this->db->table('provisioning_jobs'), $companyId, $type, $status) !== null;
     }
 
+    public function everFor(int $companyId, string $type): bool
+    {
+        return $this->db->var('SELECT id FROM %i WHERE company_id = %d AND type = %s LIMIT 1', $this->db->table('provisioning_jobs'), $companyId, $type) !== null;
+    }
+
     /** @param array<string, string|null> $row */
     private static function job(array $row): Job
     {
