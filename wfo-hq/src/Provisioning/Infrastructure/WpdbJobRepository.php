@@ -111,6 +111,23 @@ final class WpdbJobRepository implements JobRepository
         return array_map([self::class, 'job'], $rows);
     }
 
+    public function unreviewed(int $companyId, string $type): ?int
+    {
+        $id = $this->db->var("SELECT id FROM %i WHERE company_id = %d AND type = %s AND status IN ('needs_review', 'failed') AND reviewed_at IS NULL ORDER BY id DESC LIMIT 1", $this->db->table('provisioning_jobs'), $companyId, $type);
+        return $id !== null ? (int) $id : null;
+    }
+
+    public function openFor(int $companyId, string $type): ?int
+    {
+        $id = $this->db->var('SELECT id FROM %i WHERE open_slot = %s', $this->db->table('provisioning_jobs'), ($type === 'create' ? 'create:' : 'invite:') . $companyId);
+        return $id !== null ? (int) $id : null;
+    }
+
+    public function heldBy(int $agentId): int
+    {
+        return (int) $this->db->var("SELECT COUNT(*) FROM %i WHERE agent_id = %d AND status IN ('claimed', 'running')", $this->db->table('provisioning_jobs'), $agentId);
+    }
+
     public function exists(int $companyId, string $type, string $status): bool
     {
         return $this->db->var('SELECT id FROM %i WHERE company_id = %d AND type = %s AND status = %s LIMIT 1', $this->db->table('provisioning_jobs'), $companyId, $type, $status) !== null;

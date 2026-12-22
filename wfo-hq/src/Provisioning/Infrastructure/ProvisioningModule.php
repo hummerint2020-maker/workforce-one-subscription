@@ -64,6 +64,10 @@ final class ProvisioningModule
                 $lines[] = __('Its site is queued for the agent.', 'wfo-hq');
             } catch (DomainError $e) {
                 $lines[] = __('The site was not queued:', 'wfo-hq') . ' ' . $e->getMessage();
+            } catch (\Throwable $e) {
+                // The company is saved already: never let this read as "nothing was saved".
+                error_log('Workforce One HQ: queueing the site after adding a company failed: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+                $lines[] = __('The site was not queued (a database problem). Use Create site on the company page.', 'wfo-hq');
             }
             return $lines;
         }, 10, 3);

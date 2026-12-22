@@ -81,8 +81,12 @@ final class AgentApiService
                 ? in_array($company->status, [CompanyStatus::Pending, CompanyStatus::Provisioning], true)
                 : $company->status === CompanyStatus::Live;
             if (!$companyOk) {
-                // Ahmed changed the company meanwhile: the job no longer applies.
-                $this->jobs->update($job->id, ['status' => JobStatus::Cancelled->value, 'open_slot' => null, 'review_reason' => 'company_changed', 'finished_at' => Dates::toDb($now)], $now);
+                // Ahmed changed the company meanwhile: the job no longer applies, and a key already given out stops working.
+                $fields = ['status' => JobStatus::Cancelled->value, 'open_slot' => null, 'review_reason' => 'company_changed', 'finished_at' => Dates::toDb($now)];
+                if ($job->status === JobStatus::Claimed && $job->licencePrefix !== '' && $this->licences->revokeDelivered($job->companyId, $job->licencePrefix, $job->id)) {
+                    $fields['licence_revoked_at'] = Dates::toDb($now);
+                }
+                $this->jobs->update($job->id, $fields, $now);
                 $this->audit->record('provisioning_job.cancelled', 'provisioning_job', $job->id, ['company_id' => $job->companyId, 'reason' => 'company is ' . $company->status->value]);
                 return ['refuse' => [409, 'company_changed', 'The company changed in HQ; the job was cancelled.']];
             }
@@ -128,13 +132,31 @@ final class AgentApiService
         if (!in_array($stage, ['running', 'checking'], true)) {
             throw new AgentRefused(422, 'request_invalid', 'stage must be running or checking.');
         }
-        $outcome = $this->transaction->run(function () use ($agent, $jobId, $claimToken, $traceId, $stage): array {
-            $job = $this->jobs->find($jobId, true);
-            if ($job === null || !$this->owns($agent, $job, $claimToken, $traceId)
+        $peek = $this->jobs->find($jobId);
+        if ($peek === null) {
+            throw new AgentRefused(409, 'claim_lost', 'This claim is no longer valid. Stop and do not run anything for this job.');
+        }
+        $outcome = $this->transaction->run(function () use ($agent, $peek, $claimToken, $traceId, $stage): array {
+            $company = $this->companies->lockForProvisioning($peek->companyId);
+            $job = $this->locked($peek->id);
+            if (!$this->owns($agent, $job, $claimToken, $traceId)
                 || !($job->status === JobStatus::Claimed || $job->status === JobStatus::Running || $job->lateClaimStillAccepted())) {
                 return ['refuse' => true];
             }
             $now = $this->clock->now();
+            if ($job->type === JobType::Create && !$job->started() && $company->status !== CompanyStatus::Provisioning) {
+                // Ahmed changed the company before the site was started: nothing may run for it.
+                $fields = ['status' => JobStatus::Cancelled->value, 'open_slot' => null, 'review_reason' => 'company_changed', 'finished_at' => Dates::toDb($now)];
+                if ($job->licencePrefix !== '' && $this->licences->revokeDelivered($job->companyId, $job->licencePrefix, $job->id)) {
+                    $fields['licence_revoked_at'] = Dates::toDb($now);
+                }
+                $this->jobs->update($job->id, $fields, $now);
+                $this->audit->record('provisioning_job.cancelled', 'provisioning_job', $job->id, ['company_id' => $job->companyId, 'reason' => 'company is ' . $company->status->value]);
+                return ['refuse' => true];
+            }
+            if ($job->lateClaimStillAccepted() && $this->jobs->openFor($job->companyId, $job->type->value) !== null) {
+                return ['refuse' => true]; // another job of this type is open now: this claim cannot come back
+            }
             $expires = $now->modify('+' . $this->settings->claimMinutes() . ' minutes');
             $fields = ['claim_expires_at' => Dates::toDb($expires), 'stage' => $stage];
             if ($job->status !== JobStatus::Running) {
@@ -188,8 +210,12 @@ final class AgentApiService
         }
         $slug = (string) ($peek->payload['slug'] ?? '');
         $needsUrl = $peek->type === JobType::Create && $code === 'ok';
-        if (($needsUrl || $siteUrl !== '') && !JobPayload::siteUrlFits($siteUrl, $slug, $agent->baseDomain)) {
-            throw new AgentRefused(422, 'result_invalid', 'site_url must be the https address of this company\'s site.');
+        if ($needsUrl || $siteUrl !== '') {
+            $normal = JobPayload::normaliseSiteUrl($siteUrl, $slug, $agent->baseDomain);
+            if ($normal === null) {
+                throw new AgentRefused(422, 'result_invalid', 'site_url must be the https address of this company\'s site (no path, query or fragment).');
+            }
+            $siteUrl = $normal;
         }
         $hash = JobPayload::resultHash($code, $step, $siteUrl);
         $outcome = $this->transaction->run(function () use ($agent, $peek, $claimToken, $traceId, $code, $step, $siteUrl, $hash): array {

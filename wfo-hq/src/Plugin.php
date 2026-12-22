@@ -331,7 +331,7 @@ final class Plugin
 
     public function agentTokens(): AgentTokenService
     {
-        return new AgentTokenService(new WpdbAgentTokenRepository($this->db()), $this->transaction(), $this->audit(), $this->clock(), $this->random(), new WpRequestContext());
+        return new AgentTokenService(new WpdbAgentTokenRepository($this->db()), new WpdbJobRepository($this->db()), $this->transaction(), $this->audit(), $this->clock(), $this->random(), new WpRequestContext());
     }
 
     public function provisioning(): ProvisioningService

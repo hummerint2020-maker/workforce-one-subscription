@@ -49,6 +49,9 @@ final class ProvisioningService
             if ($company->status !== CompanyStatus::Pending) {
                 throw new DomainError('provisioning.company_not_pending', 'Only a pending company gets a new site. For a failed one, clean up and use "Cleaned up — retry".');
             }
+            if ($this->jobs->unreviewed($companyId, JobType::Create->value) !== null) {
+                throw new DomainError('provisioning.review_first', 'An earlier site job for this company is waiting for review: the site may be half made. Clean up and use "Cleaned up — retry", or close it first.');
+            }
             if ($this->jobs->exists($companyId, JobType::Create->value, JobStatus::Succeeded->value)) {
                 throw new DomainError('provisioning.site_made', 'This company\'s site was already made.');
             }
@@ -120,11 +123,16 @@ final class ProvisioningService
             if ($job->type !== JobType::Create || $job->reviewedAt !== null || !in_array($job->status, [JobStatus::NeedsReview, JobStatus::Failed], true)) {
                 throw new DomainError('provisioning.cannot_mark_ok', 'Only a failed or stopped site job that nobody has closed yet can be marked OK.');
             }
+            if (!$job->started()) {
+                throw new DomainError('provisioning.never_started', 'The agent never started this site, so there is nothing to mark OK. Close it and create the site again.');
+            }
             $slug = (string) ($job->payload['slug'] ?? '');
             $siteUrl = trim($siteUrl) !== '' ? trim($siteUrl) : $job->siteUrl;
-            if (!JobPayload::siteUrlFits($siteUrl, $slug, '')) {
-                throw new DomainError('provisioning.site_url_invalid', 'Write the site address (https://' . $slug . '.…).');
+            $normal = JobPayload::normaliseSiteUrl($siteUrl, $slug, '');
+            if ($normal === null) {
+                throw new DomainError('provisioning.site_url_invalid', 'Write the site address (https://' . $slug . '.…, with nothing after the domain).');
             }
+            $siteUrl = $normal;
             $now = $this->clock->now();
             $this->jobs->update($job->id, [
                 'status' => JobStatus::Succeeded->value, 'site_url' => $siteUrl, 'reviewed_at' => Dates::toDb($now), 'reviewed_by' => $this->actor(),
@@ -143,7 +151,7 @@ final class ProvisioningService
         $reason = Reason::check($reason);
         $peek = $this->peek($jobId);
         $this->transaction->run(function () use ($peek, $reason): void {
-            $this->companies->lockForProvisioning($peek->companyId);
+            $company = $this->companies->lockForProvisioning($peek->companyId);
             $job = $this->locked($peek->id);
             if ($job->reviewedAt !== null || !in_array($job->status, [JobStatus::NeedsReview, JobStatus::Failed], true)) {
                 throw new DomainError('provisioning.cannot_close', 'Only a failed or stopped job that nobody has closed yet can be closed.');
@@ -153,6 +161,10 @@ final class ProvisioningService
                 'status' => $job->status === JobStatus::NeedsReview ? JobStatus::Cancelled->value : JobStatus::Failed->value,
                 'reviewed_at' => Dates::toDb($now), 'reviewed_by' => $this->actor(), 'finished_at' => Dates::toDb($job->finishedAt ?? $now),
             ], $now);
+            if ($job->type === JobType::Create && !$job->started() && $company->status === CompanyStatus::Provisioning) {
+                // Nothing was made: the company can get a new site job.
+                $this->companies->moveForProvisioning($company, CompanyStatus::Pending, '', $job->id, 'job closed, nothing was made');
+            }
             $this->audit->record('provisioning_job.reviewed', 'provisioning_job', $job->id, ['decision' => 'close', 'reason' => $reason]);
         });
     }

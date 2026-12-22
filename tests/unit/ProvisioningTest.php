@@ -56,6 +56,10 @@ final class ProvisioningTest extends TestCase
         self::assertFalse(JobPayload::siteUrlFits('https://user@acme.wfo.example.com', 'acme', 'wfo.example.com'));
         self::assertFalse(JobPayload::siteUrlFits('https://acme.wfo.example.com:8443', 'acme', 'wfo.example.com'));
         self::assertFalse(JobPayload::siteUrlFits('https://acmex.example', 'acme', ''));
+        self::assertSame('https://acme.wfo.example.com', JobPayload::normaliseSiteUrl('https://ACME.wfo.example.com/', 'acme', 'wfo.example.com'));
+        self::assertNull(JobPayload::normaliseSiteUrl('https://acme.wfo.example.com/app/', 'acme', 'wfo.example.com'));
+        self::assertNull(JobPayload::normaliseSiteUrl('https://acme.wfo.example.com/?x=1', 'acme', 'wfo.example.com'));
+        self::assertNull(JobPayload::normaliseSiteUrl('https://acme.wfo.example.com/#f', 'acme', 'wfo.example.com'));
     }
 
     public function testResultsAndTypes(): void

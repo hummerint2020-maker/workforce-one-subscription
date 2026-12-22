@@ -42,6 +42,22 @@ final class JobPayload
         return $baseDomain !== '' ? $host === $slug . '.' . strtolower($baseDomain) : str_starts_with($host, $slug . '.');
     }
 
+    /**
+     * The site address in one form (https://host, lower case), or null when it does not fit: only "/" or nothing
+     * after the host, so the address the licence binds to is the site itself.
+     */
+    public static function normaliseSiteUrl(string $url, string $slug, string $baseDomain): ?string
+    {
+        if (!self::siteUrlFits($url, $slug, $baseDomain)) {
+            return null;
+        }
+        $parts = parse_url($url);
+        if (!is_array($parts) || isset($parts['query']) || isset($parts['fragment']) || !in_array($parts['path'] ?? '', ['', '/'], true)) {
+            return null;
+        }
+        return 'https://' . strtolower((string) ($parts['host'] ?? ''));
+    }
+
     /** One fixed form of a result, so a repeat can be told from a different answer. */
     public static function resultHash(string $code, string $failedStep, string $siteUrl): string
     {

@@ -108,10 +108,12 @@ wfohq_same(200, $call('POST', "/agent/jobs/{$jobId}/renew", $token, ['claim_toke
 wfohq_same([409, 'job_taken'], $code($call('POST', "/agent/jobs/{$jobId}/claim", $token, ['request_id' => 'req-0001-aaaa'])), 'once started, even a replay cannot claim again');
 $result = ['claim_token' => $claimToken, 'trace_id' => $trace, 'result_code' => 'ok', 'failed_step' => '', 'site_url' => 'https://evil.example.com/'];
 wfohq_same([422, 'result_invalid'], $code($call('POST', "/agent/jobs/{$jobId}/result", $token, $result)), 'a site address outside the company\'s host is refused');
-$result['site_url'] = 'https://' . $slug . '.wfo.example.com';
+$result['site_url'] = 'https://' . $slug . '.wfo.example.com/app/?x=1';
+wfohq_same([422, 'result_invalid'], $code($call('POST', "/agent/jobs/{$jobId}/result", $token, $result)), 'a site address with a path or query is refused');
+$result['site_url'] = 'https://' . strtoupper($slug) . '.wfo.example.com/';
 wfohq_same([200, false], [$call('POST', "/agent/jobs/{$jobId}/result", $token, $result)->get_status(), false], 'the result is accepted');
 $company1 = $plugin->companies()->get($company);
-wfohq_same(['live', 'https://' . $slug . '.wfo.example.com'], [$company1->status->value, $company1->siteUrl], 'the company is live at its address');
+wfohq_same(['live', 'https://' . $slug . '.wfo.example.com'], [$company1->status->value, $company1->siteUrl], 'the company is live at its address, in one form');
 wfohq_same('succeeded', $plugin->provisioning()->find($jobId)->status->value, 'the job succeeded');
 wfohq_same(true, $call('POST', "/agent/jobs/{$jobId}/result", $token, $result)->get_data()['repeat'] ?? null, 'the same result again is accepted as a repeat');
 $events = wfohq_audit_count('provisioning_job.finished', 'provisioning_job', $jobId);
@@ -138,7 +140,10 @@ wfohq_same(['needs_review', 'claim_expired'], [$j2->status->value, $j2->reviewRe
 $late = ['claim_token' => $cl['claim_token'], 'trace_id' => $cl['trace_id'], 'result_code' => 'interrupted', 'failed_step' => 'database', 'site_url' => ''];
 wfohq_same(200, $call('POST', "/agent/jobs/{$job2}/result", $token, $late)->get_status(), 'the late result of the same claim is accepted');
 wfohq_same(['needs_review', 'interrupted', 'failed'], [$plugin->provisioning()->find($job2)->status->value, $plugin->provisioning()->find($job2)->reviewReason, $plugin->companies()->get($c2)->status->value], 'interrupted: review, company failed');
+$plugin->companies()->changeStatus($c2, 'pending', 'moved back by hand');
+wfohq_same('provisioning.review_first', wfohq_error_code(static fn () => $plugin->provisioning()->queueCreate($c2, 'stale tab')), 'a new site job waits until the stopped one is dealt with');
 $retry = $plugin->provisioning()->retryAfterCleanup($job2, 'cleaned on the server');
+
 wfohq_same(['failed', 'pending', 'queued'], [$plugin->provisioning()->find($job2)->status->value, $plugin->companies()->get($c2)->status->value, $plugin->provisioning()->find($retry)->status->value], 'retry: old job closed, company pending, new job queued');
 wfohq_same([409, 'result_conflict'], $code($call('POST', "/agent/jobs/{$job2}/result", $token, ['result_code' => 'ok', 'site_url' => 'https://' . $plugin->companies()->get($c2)->slug . '.wfo.example.com'] + $late)), 'the old claim cannot report success afterwards');
 
@@ -147,6 +152,7 @@ wfohq_same([409, 'result_conflict'], $code($call('POST', "/agent/jobs/{$job2}/re
 $job3 = $plugin->provisioning()->queueCreate($c3, 'review test');
 $cl3 = $call('POST', "/agent/jobs/{$job3}/claim", $token, ['request_id' => 'req-rev-0001'])->get_data();
 $site3 = 'https://' . $plugin->companies()->get($c3)->slug . '.wfo.example.com';
+$call('POST', "/agent/jobs/{$job3}/renew", $token, ['claim_token' => $cl3['claim_token'], 'trace_id' => $cl3['trace_id'], 'stage' => 'running']);
 $call('POST', "/agent/jobs/{$job3}/result", $token, ['claim_token' => $cl3['claim_token'], 'trace_id' => $cl3['trace_id'], 'result_code' => 'checks_failed', 'failed_step' => 'certificate', 'site_url' => $site3]);
 $plugin->provisioning()->markSiteOk($job3, '', 'certificate fixed by hand');
 wfohq_same(['succeeded', 'live'], [$plugin->provisioning()->find($job3)->status->value, $plugin->companies()->get($c3)->status->value], 'marked OK: job done, company live');
@@ -160,6 +166,36 @@ $open4 = $wpdb->get_var($wpdb->prepare("SELECT id FROM {$p}provisioning_jobs WHE
 $plugin->companies()->changeStatus($c4, 'archived', 'customer left');
 wfohq_same([409, 'company_changed'], $code($call('POST', "/agent/jobs/{$open4}/claim", $token, ['request_id' => 'req-chg-0001'])), 'an archived company\'s job is not handed out');
 wfohq_same('cancelled', $plugin->provisioning()->find((int) $open4)->status->value, 'and is cancelled');
+
+// A company changed by hand before the site starts: the renew stops the agent and the key stops working.
+[$c5] = wfohq_new_company('prov');
+$job5 = $plugin->provisioning()->queueCreate($c5, 'change test');
+$cl5 = $call('POST', "/agent/jobs/{$job5}/claim", $token, ['request_id' => 'req-chg-0005'])->get_data();
+$plugin->companies()->changeStatus($c5, 'failed', 'customer cancelled');
+wfohq_same([409, 'claim_lost'], $code($call('POST', "/agent/jobs/{$job5}/renew", $token, ['claim_token' => $cl5['claim_token'], 'trace_id' => $cl5['trace_id'], 'stage' => 'running'])), 'renew refused: nothing runs');
+wfohq_check(!$plugin->licenceCheck()->isActive(\WfoHq\Licensing\Domain\LicenceKey::parseBearer('Bearer ' . $cl5['licence']['key'])), 'and the key given out stops working');
+
+// A job that never started: Close puts the company back to pending; Mark OK is refused.
+[$c6] = wfohq_new_company('prov');
+$job6 = $plugin->provisioning()->queueCreate($c6, 'retries test');
+update_option(ProvisioningSettingsReader::MAX_ATTEMPTS, 1);
+$call('POST', "/agent/jobs/{$job6}/claim", $token, ['request_id' => 'req-ret-0006']);
+$wpdb->query($wpdb->prepare("UPDATE {$p}provisioning_jobs SET claim_expires_at = %s WHERE id = %d", gmdate('Y-m-d H:i:s', time() - 60), $job6)); // phpcs:ignore
+$plugin->agentApi()->sweepExpired(50);
+delete_option(ProvisioningSettingsReader::MAX_ATTEMPTS);
+wfohq_same(['needs_review', 'claim_retries'], [$plugin->provisioning()->find($job6)->status->value, $plugin->provisioning()->find($job6)->reviewReason], 'too many unused claims: review');
+wfohq_same('provisioning.never_started', wfohq_error_code(static fn () => $plugin->provisioning()->markSiteOk($job6, 'https://x.example.com', 'test')), 'a site never started cannot be marked OK');
+$plugin->provisioning()->close($job6, 'agent was down');
+wfohq_same('pending', $plugin->companies()->get($c6)->status->value, 'closing it puts the company back to pending');
+
+// An agent holding a job is not revoked by accident; an allowed IPv6 is stored in the request's form.
+[$c7] = wfohq_new_company('prov');
+$job7 = $plugin->provisioning()->queueCreate($c7, 'busy test');
+$call('POST', "/agent/jobs/{$job7}/claim", $token, ['request_id' => 'req-busy-007']);
+wfohq_same('agent.busy', wfohq_error_code(static fn () => $plugin->agentTokens()->revoke($made['id'], substr($token, 0, 13), 'swap')), 'revoking an agent that holds a job needs "revoke anyway"');
+$plugin->provisioning()->cancel($job7, 'done testing');
+$v6 = $plugin->agentTokens()->create('IPv6 agent', '', '2001:0DB8:0000::0001', '');
+wfohq_same([200, 'ok'], $code($call('GET', '/agent/jobs', $v6['token'], null, '2001:db8::1')), 'an IPv6 address typed in full matches the compressed request address');
 
 // Secrets never reach the audit log.
 $details = (string) $wpdb->get_var("SELECT GROUP_CONCAT(details SEPARATOR ' ') FROM (SELECT details FROM {$p}audit_log ORDER BY id DESC LIMIT 200) t"); // phpcs:ignore

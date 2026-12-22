@@ -99,6 +99,7 @@ final class ProvisioningPage
                 echo '<details><summary>' . esc_html__('Revoke', 'wfo-hq') . '</summary><form method="post" action="' . esc_url(AdminAction::url()) . '">';
                 AdminAction::field('wfohq_agent_revoke_' . $token->id, 'wfohq_agent_revoke');
                 printf('<input type="hidden" name="agent_id" value="%d"><input type="hidden" name="expected_prefix" value="%s">', (int) $token->id, esc_attr($token->prefix));
+                printf('<p><label><input type="checkbox" name="even_if_busy" value="1"> %s</label></p>', esc_html__('Revoke anyway, even if it is working on a job', 'wfo-hq'));
                 printf('<p><input type="text" name="reason" placeholder="%s" required minlength="3" maxlength="255"> <button class="button-link-delete" type="submit">%s</button></p></form></details>', esc_attr__('Reason', 'wfo-hq'), esc_html__('Revoke now', 'wfo-hq'));
             } else {
                 echo esc_html__('revoked', 'wfo-hq') . ' ' . esc_html(Time::show($token->revokedAt !== null ? Dates::toDb($token->revokedAt) : null));

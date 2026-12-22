@@ -40,6 +40,15 @@ interface JobRepository
      */
     public function review(\DateTimeImmutable $queuedBefore, int $limit = 100): array;
 
+    /** An unclosed failed or needs_review job of this type for the company (Ahmed has to deal with it first). */
+    public function unreviewed(int $companyId, string $type): ?int;
+
+    /** The open (queued, claimed, running) job of this type for the company, if any. */
+    public function openFor(int $companyId, string $type): ?int;
+
+    /** How many claimed or running jobs this agent holds. */
+    public function heldBy(int $agentId): int;
+
     /** Whether the company ever had a job of this type with this status. */
     public function exists(int $companyId, string $type, string $status): bool;
 }

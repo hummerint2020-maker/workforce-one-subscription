@@ -34,7 +34,7 @@ final class ProvisioningActions
     {
         $id = self::posted('agent_id');
         AdminAction::run('wfohq_agent_revoke_' . $id, function (Input $in) use ($id): string {
-            $this->tokens->revoke($id, $in->text('expected_prefix'), $in->text('reason'));
+            $this->tokens->revoke($id, $in->text('expected_prefix'), $in->text('reason'), $in->bool('even_if_busy'));
             return __('Agent token revoked. That agent gets no more work.', 'wfo-hq');
         }, ProvisioningPage::url('agents'));
     }

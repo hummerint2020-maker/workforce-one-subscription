@@ -87,13 +87,19 @@ final class ProvisioningPanel
             $form('wfohq_provisioning_cancel', $job->id, __('Cancel', 'wfo-hq'), '', 'button-link-delete');
             return;
         }
-        if ($job->type !== JobType::Create || $job->reviewedAt !== null || !in_array($job->status, [JobStatus::NeedsReview, JobStatus::Failed], true)) {
+        if ($job->reviewedAt !== null || !in_array($job->status, [JobStatus::NeedsReview, JobStatus::Failed], true)) {
+            return;
+        }
+        if ($job->type !== JobType::Create) {
+            $form('wfohq_provisioning_close', $job->id, __('Close', 'wfo-hq'), '', 'button-link-delete');
             return;
         }
         echo '<details><summary>' . esc_html__('Deal with it', 'wfo-hq') . '</summary>';
         $form('wfohq_provisioning_retry', $job->id, __('Cleaned up — retry', 'wfo-hq'), '<p><label><input type="checkbox" name="cleaned" value="1" required> '
             . esc_html__('I ran remove_failed_company.sh on the server and it printed "Cleaned"', 'wfo-hq') . '</label></p>');
-        $form('wfohq_provisioning_ok', $job->id, __('Mark site OK', 'wfo-hq'), sprintf('<input type="url" name="site_url" value="%s" placeholder="https://" class="regular-text"> ', esc_attr($job->siteUrl)));
+        if ($job->started()) {
+            $form('wfohq_provisioning_ok', $job->id, __('Mark site OK', 'wfo-hq'), sprintf('<input type="url" name="site_url" value="%s" placeholder="https://" class="regular-text"> ', esc_attr($job->siteUrl)));
+        }
         $form('wfohq_provisioning_close', $job->id, __('Close', 'wfo-hq'), '', 'button-link-delete');
         echo '</details>';
     }

@@ -97,7 +97,7 @@ final class AgentController
             if ($request->get_param('_envelope') !== null || $request->get_param('_method') !== null) {
                 return self::error(400, 'request_invalid', 'Envelopes are not supported on this route.');
             }
-            $raw = $request->get_body();
+            $raw = (string) $request->get_body();
             if (strlen($raw) > self::MAX_BODY) {
                 return self::error(400, 'request_invalid', 'The request body is too large.');
             }
