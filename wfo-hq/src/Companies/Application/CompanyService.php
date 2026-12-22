@@ -124,6 +124,20 @@ final class CompanyService
         ] + ($url !== $company->siteUrl ? ['site_url' => $url] : []));
     }
 
+    /**
+     * The agent sent the company admin the invitation (phase 7.3), on a company the caller locked. Never lowers a
+     * status that already gives access (sent, accepted, confirmed). Returns whether the status changed.
+     */
+    public function markInviteSent(Company $company, int $jobId): bool
+    {
+        if (self::hasAdminAccess($company) || $company->status === CompanyStatus::Archived) {
+            return false;
+        }
+        $this->companies->setAdminInviteStatus($company->id, 'sent', $this->clock->now());
+        $this->audit->record('company.admin_invited', 'company', $company->id, ['from' => $company->adminInviteStatus, 'by' => 'provisioning', 'job_id' => $jobId]);
+        return true;
+    }
+
     /** The company admin has been invited or confirmed by Ahmed. */
     public static function hasAdminAccess(Company $company): bool
     {

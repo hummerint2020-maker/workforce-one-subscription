@@ -65,6 +65,24 @@ final class ProvisioningPanel
                 $made = true;
             }
         }
+        $openInvite = false;
+        foreach ($jobs as $job) {
+            if ($job->type === JobType::ResendInvite && $job->status->isOpen()) {
+                $openInvite = true;
+            }
+        }
+        if ($company->status === CompanyStatus::Live && !$openInvite) {
+            $sent = CompanyService::hasAdminAccess($company);
+            echo '<form method="post" action="' . esc_url(AdminAction::url()) . '">';
+            AdminAction::field('wfohq_provisioning_invite_' . $companyId, 'wfohq_provisioning_invite');
+            printf('<input type="hidden" name="company_id" value="%d">', (int) $companyId);
+            printf('<p><input type="text" name="reason" value="%s" required minlength="3" maxlength="255"> ', esc_attr($sent ? __('the admin asked for a new link', 'wfo-hq') : __('first invitation', 'wfo-hq')));
+            printf(
+                '<button class="button" type="submit">%s</button> <span class="description">%s</span></p></form>',
+                esc_html($sent ? __('Resend invite', 'wfo-hq') : __('Send invite', 'wfo-hq')),
+                esc_html__('The company site emails its admin a link to set a password.', 'wfo-hq')
+            );
+        }
         if ($company->status === CompanyStatus::Pending && !$openCreate && !$made) {
             echo '<form method="post" action="' . esc_url(AdminAction::url()) . '">';
             AdminAction::field('wfohq_provisioning_create_' . $companyId, 'wfohq_provisioning_create');

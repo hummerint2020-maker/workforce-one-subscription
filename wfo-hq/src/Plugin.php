@@ -346,7 +346,8 @@ final class Plugin
             $this->transaction(),
             $this->audit(),
             $this->clock(),
-            new WpRequestContext()
+            new WpRequestContext(),
+            new WpdbAgentTokenRepository($this->db())
         );
     }
 

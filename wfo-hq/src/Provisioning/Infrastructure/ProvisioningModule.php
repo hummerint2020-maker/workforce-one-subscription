@@ -25,6 +25,7 @@ final class ProvisioningModule
             'wfohq_agent_create' => 'createAgent',
             'wfohq_agent_revoke' => 'revokeAgent',
             'wfohq_provisioning_create' => 'queueCreate',
+            'wfohq_provisioning_invite' => 'queueInvite',
             'wfohq_provisioning_cancel' => 'cancel',
             'wfohq_provisioning_retry' => 'retry',
             'wfohq_provisioning_ok' => 'markOk',
@@ -71,6 +72,19 @@ final class ProvisioningModule
             }
             return $lines;
         }, 10, 3);
+
+        // 7.3: the first invitation goes out by itself (auto-invite on) once the site is live and has checked in.
+        $autoInvite = static function (int $companyId) use ($plugin): void {
+            try {
+                $plugin->provisioning()->autoInviteIfDue($companyId);
+            } catch (\Throwable $e) {
+                error_log('Workforce One HQ: the automatic invitation was not queued: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+            }
+        };
+        add_action('wfohq_licence_checked', $autoInvite, 20);
+        add_action('wfohq_provisioning_finished', static function (int $jobId, int $companyId) use ($autoInvite): void {
+            $autoInvite($companyId);
+        }, 20, 2);
 
         add_action(ProvisioningCron::HOOK, static function () use ($plugin): void {
             (new ProvisioningCron($plugin->agentApi(), new ProvisioningSettingsReader()))->run();

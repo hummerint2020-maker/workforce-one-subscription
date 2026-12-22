@@ -36,6 +36,7 @@ final class ProvisioningService
         private readonly Audit $audit,
         private readonly Clock $clock,
         private readonly RequestContext $context,
+        private readonly AgentTokenRepository $agents,
     ) {
     }
 
@@ -56,6 +57,48 @@ final class ProvisioningService
                 throw new DomainError('provisioning.site_made', 'This company\'s site was already made.');
             }
             return $this->insertCreate($company, $reason, null);
+        });
+    }
+
+    /**
+     * Ahmed's Send / Resend invite button: the agent asks the company site to email its admin a link to set a password.
+     * Works with auto-invite off (that switch is only about sending it without a click).
+     */
+    public function queueInvite(int $companyId, string $reason): int
+    {
+        $reason = Reason::check($reason);
+        $this->assertOn();
+        return $this->transaction->run(function () use ($companyId, $reason): int {
+            $company = $this->companies->lockForProvisioning($companyId);
+            if ($company->status !== CompanyStatus::Live) {
+                throw new DomainError('provisioning.company_not_live', 'Only a live company\'s site can send the invitation.');
+            }
+            return $this->insertInvite($company, $reason);
+        });
+    }
+
+    /**
+     * Sends the first invitation by itself when auto-invite is on and everything is in place: the company is live,
+     * its site checked in with HQ, the admin has no access yet, and no invite job was ever made for it (so a failed
+     * one is never repeated without Ahmed). Safe to call any number of times.
+     *
+     * @return int|null the new job's id
+     */
+    public function autoInviteIfDue(int $companyId): ?int
+    {
+        if (!$this->settings->enabled() || !$this->settings->autoInvite()) {
+            return null;
+        }
+        return $this->transaction->run(function () use ($companyId): ?int {
+            $company = $this->companies->lockForProvisioning($companyId);
+            // Only sites the agent made: a site made by hand had its password handed over another way.
+            if ($company->status !== CompanyStatus::Live || CompanyService::hasAdminAccess($company)
+                || !$this->jobs->exists($companyId, JobType::Create->value, JobStatus::Succeeded->value)
+                || $this->licences->forCompany($companyId)?->lastCheckAt === null
+                || $this->jobs->everFor($companyId, JobType::ResendInvite->value)) {
+                return null;
+            }
+            return $this->insertInvite($company, 'automatic: the site is live and checked in');
         });
     }
 
@@ -218,6 +261,40 @@ final class ProvisioningService
         }
         $this->audit->record('provisioning_job.queued', 'provisioning_job', $id, ['company_id' => $company->id, 'type' => 'create', 'slug' => $company->slug, 'retry_of' => $retryOf, 'reason' => $reason]);
         return $id;
+    }
+
+    private function insertInvite(Company $company, string $reason): int
+    {
+        $payload = JobPayload::forInvite($company->slug);
+        $now = $this->clock->now();
+        $id = $this->jobs->insert([
+            'company_id' => $company->id, 'type' => JobType::ResendInvite->value, 'status' => JobStatus::Queued->value,
+            'open_slot' => JobType::ResendInvite->slot($company->id), 'server_code' => $this->siteServer($company),
+            'payload' => (string) json_encode($payload, JSON_UNESCAPED_SLASHES), 'retry_of' => null,
+            'queued_by' => $this->actor(), 'created_at' => Dates::toDb($now), 'updated_at' => Dates::toDb($now),
+        ]);
+        if ($id === null) {
+            throw new DomainError('provisioning.invite_open', 'An invitation for this company is already waiting or being sent.');
+        }
+        $this->audit->record('provisioning_job.queued', 'provisioning_job', $id, ['company_id' => $company->id, 'type' => 'resend_invite', 'slug' => $company->slug, 'reason' => $reason]);
+        return $id;
+    }
+
+    /**
+     * The server the company's site is on: the company's own server code, or else the code of the agent that made the
+     * site (so with two servers the invitation goes to the one that has the site). '' when neither says.
+     */
+    private function siteServer(Company $company): string
+    {
+        if ($company->serverCode !== '') {
+            return $company->serverCode;
+        }
+        foreach ($this->jobs->forCompany($company->id) as $job) {
+            if ($job->type === JobType::Create && $job->status === JobStatus::Succeeded && $job->agentId !== null) {
+                return $this->agents->find($job->agentId)->serverCode ?? '';
+            }
+        }
+        return '';
     }
 
     private function assertOn(): void

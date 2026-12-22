@@ -154,6 +154,12 @@ final class AgentApiService
                 $this->audit->record('provisioning_job.cancelled', 'provisioning_job', $job->id, ['company_id' => $job->companyId, 'reason' => 'company is ' . $company->status->value]);
                 return ['refuse' => true];
             }
+            if ($job->type === JobType::ResendInvite && $company->status !== CompanyStatus::Live) {
+                // Ahmed suspended or archived the company after the claim: no email goes out.
+                $this->jobs->update($job->id, ['status' => JobStatus::Cancelled->value, 'open_slot' => null, 'review_reason' => 'company_changed', 'finished_at' => Dates::toDb($now)], $now);
+                $this->audit->record('provisioning_job.cancelled', 'provisioning_job', $job->id, ['company_id' => $job->companyId, 'reason' => 'company is ' . $company->status->value]);
+                return ['refuse' => true];
+            }
             if ($job->lateClaimStillAccepted() && $this->jobs->openFor($job->companyId, $job->type->value) !== null) {
                 return ['refuse' => true]; // another job of this type is open now: this claim cannot come back
             }
@@ -247,6 +253,9 @@ final class AgentApiService
                 'result_hash' => $hash, 'result_at' => Dates::toDb($now), 'finished_at' => $status->isFinal() ? Dates::toDb($now) : null,
                 'review_reason' => $reviewReason, 'stage' => 'done',
             ], $now);
+            if ($job->type === JobType::ResendInvite && $code === 'ok') {
+                $this->companies->markInviteSent($company, $job->id);
+            }
             if ($move === 'live') {
                 $this->companies->moveForProvisioning($company, CompanyStatus::Live, $siteUrl, $job->id, 'site made by the agent');
             } elseif ($move === 'failed') {

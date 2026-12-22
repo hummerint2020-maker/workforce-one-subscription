@@ -48,6 +48,15 @@ final class ProvisioningActions
         }, self::companyPage($company));
     }
 
+    public function queueInvite(): void
+    {
+        $company = self::posted('company_id');
+        AdminAction::run('wfohq_provisioning_invite_' . $company, function (Input $in) use ($company): string {
+            $this->provisioning->queueInvite($company, $in->text('reason'));
+            return __('The invitation is queued. The agent asks the site to send it within a minute.', 'wfo-hq');
+        }, self::companyPage($company));
+    }
+
     public function cancel(): void
     {
         $job = self::posted('job_id');

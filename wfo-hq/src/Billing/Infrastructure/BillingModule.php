@@ -49,6 +49,15 @@ final class BillingModule
             }
         });
 
+        // A provisioning result (the invitation sent, phase 7.3) can be the last missing step too.
+        add_action('wfohq_provisioning_finished', static function (int $jobId, int $companyId) use ($plugin): void {
+            try {
+                $plugin->activation()->tryActivate($companyId);
+            } catch (\Throwable $e) {
+                error_log('Workforce One HQ: activation after a provisioning result failed: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+            }
+        }, 10, 2);
+
         add_action(BillingCron::TICK, static function () use ($cron): void {
             $cron()->run();
         });
