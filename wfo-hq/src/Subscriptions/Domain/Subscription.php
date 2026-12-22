@@ -17,7 +17,25 @@ final class Subscription
         public readonly ?\DateTimeImmutable $activatedAt,
         public readonly ?\DateTimeImmutable $trialEndsAt,
         public readonly bool $cancelAtPeriodEnd,
+        public readonly StatusSource $source = StatusSource::Manual,
+        public readonly ?int $anchorDay = null,
+        public readonly ?int $nextPlanVersionId = null,
+        public readonly ?BillingCycle $nextCycle = null,
     ) {
+    }
+
+    public function isBilling(): bool
+    {
+        return $this->source === StatusSource::Billing;
+    }
+
+    /** The anchor day of its periods: stored, or else the Cairo day of the period start. */
+    public function anchor(): ?int
+    {
+        if ($this->anchorDay !== null || $this->periodStart === null) {
+            return $this->anchorDay;
+        }
+        return (int) $this->periodStart->setTimezone(new \DateTimeZone(BillingPeriod::ZONE))->format('j');
     }
 
     /** Checks a manual status change; activation itself (the first period) belongs to billing (phase 6). */

@@ -88,6 +88,10 @@ final class LicenceCheckController
             }
             return self::error($e->httpStatus, $e->refusal, $e->getMessage());
         }
+        if ($result->companyId > 0) {
+            // Billing listens: a first check can be the last step before the first period starts.
+            do_action('wfohq_licence_checked', $result->companyId);
+        }
         $response = new \WP_REST_Response($result->token, 200);
         self::secure($response);
         $response->header('Content-Type', 'text/plain; charset=utf-8');
