@@ -24,10 +24,16 @@
     "payments": "Billing",
     "invoice_effects": "Billing",
     "invoice_counters": "Billing",
-    "billing_emails": "Billing"
+    "billing_emails": "Billing",
+    "agent_tokens": "Provisioning",
+    "provisioning_jobs": "Provisioning"
   },
   "public_routes": [
-    "/license/check"
+    "/license/check",
+    "/agent/jobs",
+    "/agent/jobs/(?P<id>\\d+)/claim",
+    "/agent/jobs/(?P<id>\\d+)/renew",
+    "/agent/jobs/(?P<id>\\d+)/result"
   ],
   "depends": {
     "Plans": [],
@@ -49,6 +55,11 @@
       "Subscriptions",
       "Plans"
     ],
-    "Provisioning": []
+    "Provisioning": [
+      "Companies",
+      "Licensing",
+      "Subscriptions",
+      "Plans"
+    ]
   }
 }

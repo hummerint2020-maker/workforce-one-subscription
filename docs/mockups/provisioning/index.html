@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HQ provisioning screens (phase 7 mockup)</title>
+<meta name="claude:search" content="A clickable mockup of the HQ admin screens for creating company sites through the agent, in a WordPress admin look: agent tokens, the jobs list, the review list, provisioning settings, the provisioning panel on a company page, and the Create the site now box on the add-company form. Sample data only.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f0f0f1,#1d2327);--card:light-dark(#fff,#2c3338);--ink:light-dark(#1d2327,#f0f0f1);--muted:light-dark(#50575e,#a7aaad);--line:light-dark(#dcdcde,#3c434a);--blue:#2271b1;--side:#1d2327;--ok:light-dark(#00703c,#68de7c);--warn:light-dark(#8a5a00,#f2d675);--bad:light-dark(#b32d2e,#ff8085);--pill:light-dark(#f6f7f7,#23282d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{display:grid;grid-template-columns:180px minmax(0,1fr);min-height:100vh}
+nav.side{background:var(--side);color:#f0f0f1;padding:12px 0}
+nav.side b{display:block;padding:8px 14px;color:#fff}
+nav.side a{display:block;padding:8px 14px;color:#c3c4c7;text-decoration:none}
+nav.side a.on{background:var(--blue);color:#fff}
+main{padding:20px 24px 60px;max-width:1240px}
+h1{font-size:23px;font-weight:400;margin:0 0 12px}
+h2{font-size:16px;margin:0 0 10px}
+.note{color:var(--muted);font-size:13px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);padding:16px;margin:0 0 16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+tfoot td{font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;background:var(--pill);border:1px solid var(--line);font-size:12px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.pill.ok{border-color:currentColor}.pill.warn{border-color:currentColor}.pill.bad{border-color:currentColor}
+a{color:var(--blue)}
+button,.btn{font:inherit;min-height:36px;padding:4px 12px;border:1px solid var(--blue);background:var(--card);color:var(--blue);border-radius:3px;cursor:pointer}
+button.pri{background:var(--blue);color:#fff}
+button.del{border-color:var(--bad);color:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+label{display:block;font-weight:600;margin:0 0 4px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:3px;background:var(--card);color:var(--ink)}
+.f{margin:0 0 12px}
+.check{display:flex;gap:8px;align-items:flex-start;font-weight:400}
+.check input{width:auto;margin-top:4px}
+.notice{border-left:4px solid var(--blue);background:var(--card);padding:10px 12px;margin:0 0 14px}
+.notice.w{border-color:#dba617}.notice.s{border-color:#00a32a}.notice.e{border-color:#d63638}
+.list{margin:0;padding-left:18px}
+pre{white-space:pre-wrap;background:var(--pill);border:1px solid var(--line);padding:12px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;margin:0}
+.ar{direction:rtl;text-align:right;font-family:Tahoma,"Segoe UI",sans-serif}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.tabs a{padding:6px 10px;border:1px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink)}
+.tabs a.on{border-color:var(--blue);color:var(--blue);font-weight:600}
+.big{font-size:22px;font-weight:600}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0}
+dt{color:var(--muted)}dd{margin:0}
+.scroll{overflow-x:auto}
+dialog{border:1px solid var(--line);background:var(--card);color:var(--ink);max-width:min(520px,92vw);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+@media(max-width:700px){.wrap{grid-template-columns:1fr}nav.side{display:flex;overflow-x:auto;padding:0}nav.side b{display:none}nav.side a{flex:none}main{padding:14px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<nav class="side"><b>Workforce One HQ</b>
+<a href="#company">Companies</a><a href="#agents">Provisioning</a><a href="#settings">Provisioning settings</a></nav>
+<main>
+<p class="note">Mockup of phase 7 (creating company sites through the agent). Sample companies, agents and times.</p>
+<div class="tabs" id="tabs"></div>
+
+<section id="v-agents">
+<h1>Provisioning: agents</h1>
+<p class="note">An agent is the small program on the customers' server that creates the sites. It asks HQ every minute for work, using its token.</p>
+<div class="card">
+<h2>Add an agent</h2>
+<form id="agentf" class="grid2">
+<div><label for="an">Name</label><input id="an" value="Customers server 1" required></div>
+<div><label for="sc">Server code</label><input id="sc" value="vps1"></div>
+<div><label for="ip">Server IP (optional)</label><input id="ip" placeholder="203.0.113.20"></div>
+<div><label for="bd">Base domain (optional)</label><input id="bd" placeholder="wfo.example.com"></div>
+<div><button class="pri" type="submit">Create token</button></div>
+</form>
+<div id="reveal" hidden class="notice w"><p><strong>Copy this token now. It is shown only once.</strong></p>
+<p><code>wfoa_Q2xhdWRlLWF4YW1wbGUtdG9rZW4tbm90LXJlYWwtMTIz</code></p>
+<p>The line for /etc/wfo-agent.conf: <code>agent_token = wfoa_Q2xhdWRlLWF4YW1wbGUtdG9rZW4tbm90LXJlYWwtMTIz</code></p></div>
+</div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Name</th><th>Token</th><th>Server</th><th>Last seen</th><th>Version</th><th></th></tr></thead>
+<tbody>
+<tr><td>Customers server 1</td><td><code>wfoa_Q2x…</code></td><td>vps1 · 203.0.113.20</td><td><span class="ok">1 minute ago</span></td><td>1.0.0</td><td><button class="del">Revoke…</button></td></tr>
+<tr><td>Old server</td><td><code>wfoa_Zm9…</code></td><td>vps0</td><td>12 Nov 2026</td><td>1.0.0</td><td><span class="pill">revoked</span></td></tr>
+</tbody></table></div>
+</section>
+
+<section id="v-jobs">
+<h1>Provisioning: jobs</h1>
+<div class="card row"><div style="flex:0 1 220px"><label for="js">Status</label><select id="js"><option>All</option><option>Queued</option><option>Claimed</option><option>Running</option><option>Succeeded</option><option>Failed</option><option>Needs review</option><option>Cancelled</option></select></div></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Job</th><th>Company</th><th>Type</th><th>Status</th><th>Step</th><th>Attempts</th><th>Trace</th><th>Updated</th></tr></thead>
+<tbody>
+<tr><td>#41</td><td><a href="#company">Nile Logistics</a></td><td>create</td><td><span class="pill">running</span></td><td>creating</td><td>1</td><td><code>8f2c…a1</code></td><td>2 minutes ago</td></tr>
+<tr><td>#40</td><td>Cairo Print</td><td>resend_invite</td><td><span class="pill ok">succeeded</span></td><td>—</td><td>1</td><td><code>51d0…e3</code></td><td>Today 10:12</td></tr>
+<tr><td>#39</td><td>Delta Foods</td><td>create</td><td><span class="pill warn">needs review</span></td><td>certificate</td><td>1</td><td><code>c77a…09</code></td><td>Yesterday 18:40</td></tr>
+<tr><td>#38</td><td>Delta Foods</td><td>create</td><td><span class="pill">queued</span></td><td>—</td><td>0</td><td>—</td><td>Yesterday 18:31</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="v-review">
+<h1>Provisioning: review</h1>
+<p class="note">Jobs that need you: a site that may be half made, a failed job, a job waiting more than 15 minutes, or an agent not seen for more than 10 minutes.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Company</th><th>What happened</th><th>Last step</th><th>Since</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td><a href="#company">Delta Foods</a></td><td>The site was made but a check failed (checks_failed)</td><td>certificate</td><td>Yesterday 18:40</td><td>Look at the site; then Mark site OK, or clean up and retry</td></tr>
+<tr><td>Green Farms</td><td>The agent stopped while making the site (interrupted)</td><td>database</td><td>Today 09:03</td><td>Run remove_failed_company.sh on the server, then Cleaned up — retry</td></tr>
+<tr><td>—</td><td>Agent "Customers server 1" not seen for 14 minutes, 1 job waiting</td><td>—</td><td>Today 11:20</td><td>Check the server (see the agent guide)</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="v-settings">
+<h1>Provisioning settings</h1>
+<form class="card" id="setf">
+<div class="notice w">Provisioning is off. Agents get "provisioning off" and nothing is queued. Turn it on after the agent is installed and its check passes.</div>
+<p><label><input type="checkbox"> Provisioning on</label></p>
+<p><label><input type="checkbox"> Send the company admin's invitation by itself after the site's first check</label><span class="note">Needs working email on company sites. Until then, keep it off and confirm the admin's access by hand.</span></p>
+<div class="grid2">
+<div><label for="cm">Claim lasts (minutes)</label><input id="cm" type="number" value="30"></div>
+<div><label for="ma">Automatic retries before review</label><input id="ma" type="number" value="5"></div>
+</div>
+<p><button class="pri" type="submit">Save settings</button></p>
+</form>
+</section>
+
+<section id="v-company">
+<h1>Nile Logistics</h1>
+<p class="note">Company page. The provisioning panel sits between Subscription and Billing.</p>
+<div class="card">
+<h2>Site</h2>
+<table><tbody>
+<tr><th>Company status</th><td><span class="pill">provisioning</span></td></tr>
+<tr><th>Site</th><td>Being made by "Customers server 1" · step creating · started 4 minutes ago</td></tr>
+<tr><th>Admin invitation</th><td>Not sent yet (sent after the site's first check)</td></tr>
+</tbody></table>
+<h3>Jobs</h3>
+<table class="stack"><thead><tr><th>Job</th><th>Type</th><th>Status</th><th>Result</th><th>Trace</th><th>When</th></tr></thead>
+<tbody><tr><td>#41</td><td>create</td><td><span class="pill">running</span></td><td>—</td><td><code>8f2c…a1</code></td><td>Today 11:30</td></tr></tbody></table>
+<p class="row"><button disabled>Cancel (only before the site is started)</button></p>
+</div>
+<div class="card">
+<h2>Same panel, other states</h2>
+<div class="grid2">
+<div><strong>Company pending, no job</strong><p class="note">No site yet.</p><button class="pri">Create site</button></div>
+<div><strong>Needs review</strong><p class="note">checks_failed at step certificate. The site may be half made.</p>
+<p><label><input type="checkbox"> I ran remove_failed_company.sh on the server and it printed "Cleaned"</label></p>
+<input placeholder="Reason" style="margin:4px 0"><div class="row"><button>Cleaned up — retry</button><button>Mark site OK…</button><button class="del">Close</button></div></div>
+<div><strong>Live</strong><p class="note">https://nile.wfo.example.com · first check 3 minutes ago · invitation sent today 11:42</p><button>Resend invitation</button></div>
+</div>
+</div>
+<div class="card">
+<h2>Add company form (new box)</h2>
+<p><label><input type="checkbox" checked> Create the site now</label><span class="note">The agent picks it up within a minute. Shown only while provisioning is on.</span></p>
+</div>
+</section>
+</main>
+</div>
+<script>
+{
+const views=[['agents','Agents'],['jobs','Jobs'],['review','Review'],['settings','Settings'],['company','Company page']];
+const tabs=document.getElementById('tabs');
+function show(){const h=(location.hash||'#agents').slice(1);const v=views.some(x=>x[0]==h)?h:'agents';
+views.forEach(([k])=>{document.getElementById('v-'+k).hidden=k!==v});
+tabs.innerHTML=views.map(([k,t])=>'<a href="#'+k+'" class="'+(k==v?'on':'')+'">'+t+'</a>').join('');
+document.querySelectorAll('nav.side a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')=='#'+(['jobs','review'].includes(v)?'agents':v)));}
+addEventListener('hashchange',show);show();
+document.getElementById('agentf').addEventListener('submit',e=>{e.preventDefault();document.getElementById('reveal').hidden=false});
+document.getElementById('setf').addEventListener('submit',e=>{e.preventDefault();e.target.insertAdjacentHTML('afterbegin','<div class="notice s">Settings saved (mockup).</div>')});
+}
+</script>
+</body>
+</html>
