@@ -117,6 +117,7 @@ final class BillingCron
                 '',
                 admin_url('admin.php?page=' . InvoicesPage::SLUG),
             ];
+            $this->outbox->purgeOld();
             $mail = new WpMailSender();
             foreach (get_users(['capability' => Capabilities::MANAGE, 'fields' => ['ID', 'user_email']]) as $user) {
                 if (get_user_meta((int) $user->ID, self::SUMMARY_OFF_META, true) === '1' || !is_email($user->user_email)) {

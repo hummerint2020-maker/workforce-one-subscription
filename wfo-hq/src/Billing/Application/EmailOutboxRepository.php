@@ -34,4 +34,7 @@ interface EmailOutboxRepository
     public function recent(int $limit): array;
 
     public function failedCount(): int;
+
+    /** Deletes emails created before $before that are finished (sent or suppressed); returns how many. */
+    public function purge(\DateTimeImmutable $before): int;
 }

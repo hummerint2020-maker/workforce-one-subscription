@@ -313,6 +313,11 @@ $wpdb->insert($p . 'billing_emails', ['kind' => 'test', 'dedupe' => 'stale-' . $
 $outbox->deliver(500, $ok);
 wfohq_same('sent', $wpdb->get_var($wpdb->prepare("SELECT status FROM {$p}billing_emails WHERE dedupe = %s", 'stale-' . $run)), 'a send that never finished is sent on a later run'); // phpcs:ignore
 
+// 20. Sent emails are kept a year.
+$wpdb->insert($p . 'billing_emails', ['kind' => 'test', 'dedupe' => 'old-' . $run, 'recipient' => 'o@example.com', 'subject' => 'S', 'body' => 'B', 'status' => 'sent', 'to_customer' => 0, 'created_at' => $clock->now()->modify('-400 days')->format('Y-m-d H:i:s')]);
+$outbox->purgeOld();
+wfohq_same(0, (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$p}billing_emails WHERE dedupe = %s", 'old-' . $run)), 'an email sent more than a year ago is deleted'); // phpcs:ignore
+
 // 14. Only HQ managers reach the billing forms.
 wfohq_die_throws();
 $subscriber = wp_insert_user(['user_login' => 'billsub' . wp_generate_password(5, false), 'user_pass' => wp_generate_password(20), 'role' => 'subscriber']);

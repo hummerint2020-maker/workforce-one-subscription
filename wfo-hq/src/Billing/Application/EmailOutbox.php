@@ -88,6 +88,12 @@ final class EmailOutbox
         return $this->outbox->recent($limit);
     }
 
+    /** Emails are kept a year (open question 13). */
+    public function purgeOld(): int
+    {
+        return $this->outbox->purge($this->clock->now()->modify('-365 days'));
+    }
+
     public function failedCount(): int
     {
         return $this->outbox->failedCount();

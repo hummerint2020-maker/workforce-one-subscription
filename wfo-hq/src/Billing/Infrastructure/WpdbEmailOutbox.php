@@ -72,6 +72,11 @@ final class WpdbEmailOutbox implements EmailOutboxRepository
         return $this->db->rows('SELECT id, kind, recipient, subject, body, status, attempts, last_error, created_at, sent_at FROM %i ORDER BY id DESC LIMIT %d', $this->db->table('billing_emails'), $limit);
     }
 
+    public function purge(\DateTimeImmutable $before): int
+    {
+        return $this->db->exec("DELETE FROM %i WHERE created_at < %s AND status IN ('sent', 'suppressed') LIMIT 5000", $this->db->table('billing_emails'), Dates::toDb($before));
+    }
+
     public function failedCount(): int
     {
         // Out of tries, or a send that never finished.
