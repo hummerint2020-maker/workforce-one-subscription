@@ -46,7 +46,7 @@ wfohq_same([$plugin->signer()->kid(), $slug, $site, 'setup', 'pending_setup', 'b
 wfohq_same(['max_employees' => 25, 'max_daily_workers' => 10], $payload['limits'] ?? null, 'the plan limits');
 wfohq_same(35, count(array_filter($payload['features'] ?? [], static fn ($v): bool => $v === true)), 'the 35 features, as booleans');
 wfohq_same(7 * 86400, ($payload['exp'] ?? 0) - ($payload['iat'] ?? 0), 'valid for 7 days');
-wfohq_same(7 * 86400, \WfoHq\Licensing\Infrastructure\StagingLicence::seconds(), 'not a staging HQ: 7 days, whatever WFOHQ_STAGING_LICENCE_MINUTES says');
+wfohq_same(7 * 86400, \WfoHq\Licensing\Infrastructure\StagingLicence::seconds(), 'this HQ is not set for short licences: 7 days');
 $licence = $plugin->licences()->forCompany($company);
 wfohq_same($site, $licence?->siteHost, 'the first check binds the licence to its site');
 wfohq_same(1, wfohq_audit_count('licence.site_bound', 'licence', (int) $licence?->id), 'licence.site_bound logged');

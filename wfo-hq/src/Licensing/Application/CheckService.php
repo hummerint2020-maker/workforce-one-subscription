@@ -22,9 +22,6 @@ use WfoHq\Platform\Errors\DomainError;
  */
 final class CheckService
 {
-    /** The normal lifetime; a staging HQ may ask for minutes (LicenceLifetime). */
-    public const TOKEN_DAYS = 7;
-
     public function __construct(
         private readonly LicenceRepository $licences,
         private readonly CompanyService $companies,
