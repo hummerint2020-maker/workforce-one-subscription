@@ -25,11 +25,22 @@ $wfohq_check('the saved snapshot can be read', is_array($wfohq_saved));
 $wfohq_now = wfohq_backup_snapshot();
 
 // 1. The business state is the same as when the backup was made.
-foreach (['companies', 'subscriptions', 'invoices', 'payments', 'licences', 'jobs', 'signing_keys', 'audit', 'db_version'] as $wfohq_part) {
+foreach (['companies', 'subscriptions', 'invoices', 'payments', 'licences', 'jobs', 'signing_keys', 'audit', 'db_version', 'tables'] as $wfohq_part) {
     $wfohq_a = is_array($wfohq_saved) ? ($wfohq_saved[$wfohq_part] ?? null) : null;
     $wfohq_b = $wfohq_now[$wfohq_part];
     $wfohq_n = is_array($wfohq_b) && array_is_list($wfohq_b) ? ' (' . count($wfohq_b) . ')' : '';
-    $wfohq_check('same ' . $wfohq_part . $wfohq_n, $wfohq_a === $wfohq_b, 'differs from the backup');
+    $wfohq_detail = 'differs from the backup';
+    if ($wfohq_part === 'tables' && is_array($wfohq_a)) {
+        $wfohq_diff = [];
+        foreach (array_unique(array_merge(array_keys($wfohq_a), array_keys($wfohq_b))) as $wfohq_t) {
+            if (($wfohq_a[$wfohq_t] ?? null) !== ($wfohq_b[$wfohq_t] ?? null)) {
+                $wfohq_diff[] = $wfohq_t;
+            }
+        }
+        $wfohq_detail = 'tables that differ: ' . implode(', ', $wfohq_diff);
+        $wfohq_n = ' (' . count($wfohq_b) . ' tables)';
+    }
+    $wfohq_check('same ' . $wfohq_part . $wfohq_n, $wfohq_a === $wfohq_b, $wfohq_detail);
 }
 
 // 2. The schema is the one this HQ code expects.

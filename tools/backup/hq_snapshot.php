@@ -45,6 +45,32 @@ if (!function_exists('wfohq_backup_snapshot')) {
             }
         } while (count($chunk) === 5000);
         $snap['audit'] = ['count' => (int) $audit['n'], 'max_id' => (int) $audit['max_id'], 'sha256' => hash_final($hash)];
+        // Every HQ table, all columns, in primary-key order: a row count and a sha256 (only the hash leaves the
+        // database, so key hashes and audit details are compared without being written down). The two logs that
+        // change on every request (rate limits, site check-ins) are left out.
+        $tables = [];
+        foreach ($wpdb->get_col($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($p) . '%')) as $table) {
+            $short = substr((string) $table, strlen($p));
+            if (in_array($short, ['rate_hits', 'checkins'], true) || !preg_match('/^[a-z_]+$/', $short)) {
+                continue;
+            }
+            $keys = $wpdb->get_col("SHOW KEYS FROM `{$table}` WHERE Key_name = 'PRIMARY'", 4); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $order = $keys !== [] ? implode(', ', array_map(static fn ($k): string => '`' . str_replace('`', '', (string) $k) . '`', $keys)) : '1';
+            $th = hash_init('sha256');
+            $count = 0;
+            $offset = 0;
+            do {
+                $chunk = $rows("SELECT * FROM `{$table}` ORDER BY {$order} LIMIT 2000 OFFSET {$offset}");
+                foreach ($chunk as $row) {
+                    hash_update($th, (string) wp_json_encode(array_values($row), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+                    $count++;
+                }
+                $offset += 2000;
+            } while (count($chunk) === 2000);
+            $tables[$short] = ['rows' => $count, 'sha256' => hash_final($th)];
+        }
+        ksort($tables);
+        $snap['tables'] = $tables;
         return $snap;
     }
 }

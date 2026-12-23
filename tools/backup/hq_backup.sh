@@ -11,10 +11,13 @@
 #   manifest.json     the sha256 of each part, and HQ's database version
 # The plain parts only exist in a 0700 folder in memory (/dev/shm) while the archive is made, and are wiped after.
 # The archive is <out>/hq-<date>.tar.age (0600). --remote copies it with rclone. The newest --keep archives stay
-# in <out> (default 14). Prints PASS / FAIL lines; exits 1 on any failure, and keeps no half archive.
+# in <out> (default 14). --ping URL: called (GET) after a backup that finished, and URL/fail after one that failed,
+# for a service such as healthchecks.io that emails you when a ping does not come. Prints PASS / FAIL lines; exits 1
+# on any failure, and keeps no half archive.
 set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin   # cron's own PATH has no /usr/local/bin (wp)
 
-WP='' RECIPIENT='' OUT=/root/wfo-hq-backups REMOTE='' KEEP=14
+WP='' RECIPIENT='' OUT=/root/wfo-hq-backups REMOTE='' KEEP=14 PING=''
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --wp) WP=$2; shift 2;;
@@ -22,12 +25,14 @@ while [[ $# -gt 0 ]]; do
     --out) OUT=$2; shift 2;;
     --remote) REMOTE=$2; shift 2;;
     --keep) KEEP=$2; shift 2;;
+    --ping) PING=$2; shift 2;;
     -h|--help) sed -n '2,/^set -e/{/^set -e/!p}' "$0"; exit 0;;
     *) echo "Unknown option: $1" >&2; exit 1;;
   esac
 done
 
-fail() { echo "FAIL $*" >&2; exit 1; }
+fail() { echo "FAIL $*" >&2; [[ -z $PING ]] || curl -fsS -m 10 --retry 2 "$PING/fail" >/dev/null 2>&1 || true; exit 1; }
+[[ -z $PING || $PING =~ ^https://[A-Za-z0-9./_-]+$ ]] || { echo "FAIL --ping must be an https:// address." >&2; exit 1; }
 [[ $EUID -eq 0 ]] || fail "run as root (sudo)."
 [[ -f $WP/wp-config.php || -f $(dirname "$WP")/wp-config.php ]] || fail "--wp is not a WordPress folder: ${WP:-missing}"
 [[ $RECIPIENT =~ ^age1[a-z0-9]{58}$ ]] || fail "--recipient must be an age public key (age1...)."
@@ -46,24 +51,34 @@ wipe() { if command -v shred >/dev/null; then find "$WORK" -type f -exec shred -
 trap wipe EXIT
 PARTS="$WORK/parts"; ( umask 077; mkdir "$PARTS" )
 
-# 1. The database, whole or nothing.
+# 1. The database and the business state, taken together: the state before and after the dump must be the same
+#    (a payment recorded in between would make the restore check fail for nothing), else both are taken again.
 # --no-tablespaces is needed by MySQL's mysqldump without the PROCESS privilege; MariaDB's dump does not know it.
 dump() { ( set -o pipefail; umask 077; wpq db export - --single-transaction --quick --hex-blob --routines "$@" | gzip > "$PARTS/database.sql.gz" ); }
-dump --no-tablespaces 2>/dev/null || dump || fail "the database could not be exported."
-gzip -t "$PARTS/database.sql.gz" && [[ $(zcat "$PARTS/database.sql.gz" | tail -n 1) == *'Dump completed'* ]] || fail "the database copy is not whole."
-echo "PASS database ($(du -h "$PARTS/database.sql.gz" | cut -f1))"
-
-# 2. The business state, for the restore check (root's shell writes what WP-CLI prints; the site user writes nothing).
-( umask 077; wpq eval-file "$HERE/hq_snapshot.php" > "$PARTS/snapshot.json" ) || fail "the snapshot could not be made."
-python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["format"]==1 and d["db_version"]>0' "$PARTS/snapshot.json" || fail "the snapshot is not valid."
-echo "PASS snapshot"
+snapshot() { ( umask 077; wpq eval-file "$HERE/hq_snapshot.php" > "$1" ) && python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["format"]==1 and d["db_version"]>0' "$1"; }
+SAME=0
+for try in 1 2 3; do
+  snapshot "$WORK/before.json" || fail "the snapshot could not be made."
+  dump --no-tablespaces 2>/dev/null || dump || fail "the database could not be exported."
+  gzip -t "$PARTS/database.sql.gz" && [[ $(zcat "$PARTS/database.sql.gz" | tail -n 1) == *'Dump completed'* ]] || fail "the database copy is not whole."
+  snapshot "$PARTS/snapshot.json" || fail "the snapshot could not be made."
+  if cmp -s "$WORK/before.json" "$PARTS/snapshot.json"; then SAME=1; break; fi
+  sleep 20
+done
+[[ $SAME -eq 1 ]] || fail "HQ kept changing during the backup (3 tries); run it again at a quieter time."
+echo "PASS database ($(du -h "$PARTS/database.sql.gz" | cut -f1)) and snapshot"
 
 # 3. The signing key and wp-config.php.
+# Both paths come from the site's own settings, so root checks what it copies: a small key file in HQ's format, and
+# the wp-config.php of this WordPress folder (or the folder above it).
 KEY_FILE=$(wpq config get WFOHQ_SIGNING_KEY_FILE 2>/dev/null || true)
-[[ -n $KEY_FILE && -f $KEY_FILE ]] || fail "WFOHQ_SIGNING_KEY_FILE is not set or the file is missing."
+[[ $KEY_FILE == /* && -f $KEY_FILE && ! -L $KEY_FILE ]] || fail "WFOHQ_SIGNING_KEY_FILE is not set or the file is missing."
+[[ $(stat -c %s "$KEY_FILE") -lt 1024 ]] && grep -Eq '^wfohq-ed25519-v1 [A-Za-z0-9_-]{1,16} [A-Za-z0-9_-]{86}$' "$KEY_FILE" \
+  || fail "the signing key file is not in HQ's format."
 install -m 600 "$KEY_FILE" "$PARTS/signing.key"
-CONFIG=$(wpq config path 2>/dev/null || true)
-[[ -n $CONFIG && -f $CONFIG ]] || fail "wp-config.php was not found."
+CONFIG=''
+for c in "$WP/wp-config.php" "$(dirname "$WP")/wp-config.php"; do [[ -f $c ]] && { CONFIG=$(realpath "$c"); break; }; done
+[[ -n $CONFIG && -f $CONFIG && $(stat -c %s "$CONFIG") -lt 65536 ]] || fail "wp-config.php was not found next to WordPress."
 install -m 600 "$CONFIG" "$PARTS/wp-config.php"
 echo "PASS signing key and wp-config.php"
 
@@ -91,4 +106,5 @@ if [[ -n $REMOTE ]]; then
   echo "PASS copied to $REMOTE"
 fi
 find "$OUT" -maxdepth 1 -name 'hq-*.tar.age' -type f -printf '%T@ %p\n' | sort -rn | tail -n +$((KEEP + 1)) | cut -d' ' -f2- | xargs -r rm -f --
+[[ -z $PING ]] || curl -fsS -m 10 --retry 2 "$PING" >/dev/null 2>&1 || echo "Warning: the ping to $PING did not go."
 echo "BACKUP DONE"

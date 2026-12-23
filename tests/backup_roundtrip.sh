@@ -50,7 +50,13 @@ check 'a changed payment is caught' 'grep -q "FAIL same payments" "$T/changed.lo
 echo tampered >> "$T/x/database.sql.gz"; python3 -I -c 'import json,sys; m=json.load(open(sys.argv[1])); json.dump(m, open(sys.argv[1],"w"))' "$T/x/manifest.json"
 tar -C "$T/x" -cf - . | age -r "$PUB" -o "$T/swapped.tar.age"
 bash "$HERE/tools/backup/hq_restore.sh" --archive "$T/swapped.tar.age" --identity "$T/id.key" --wp "$WP" "$@" > "$T/swapped.log" 2>&1
-check 'a swapped part is caught by the manifest' 'grep -q "does not match its manifest" "$T/swapped.log"'
+check 'a swapped part is caught by the manifest' 'grep -q "do not match its manifest" "$T/swapped.log"'
+
+# An extra file in the archive (for example a link to a system file) is refused.
+mkdir "$T/y"; age -d -i "$T/id.key" "$ARCHIVE" | tar -C "$T/y" -xf -; ln -s /etc/passwd "$T/y/extra"
+tar -C "$T/y" -cf - . | age -r "$PUB" -o "$T/extra.tar.age"
+bash "$HERE/tools/backup/hq_restore.sh" --archive "$T/extra.tar.age" --identity "$T/id.key" --wp "$WP" "$@" > "$T/extra.log" 2>&1
+check 'an extra member in the archive is refused' 'grep -q "do not match its manifest" "$T/extra.log"'
 
 # No secret in the clear: the signing key's secret, the salts, in the archive or the logs.
 KEY_FILE=$(wp --allow-root --path="$WP" config get WFOHQ_SIGNING_KEY_FILE 2>/dev/null)
@@ -60,8 +66,8 @@ check 'the signing secret is not in the archive or the logs' '[[ -n $SECRET ]] &
 check 'the salts are not in the archive or the logs' '[[ -z $SALT ]] || ! grep -qF -- "$SALT" "$ARCHIVE" "$T"/*.log'
 check 'no decrypted files are left in memory' '! ls /dev/shm/wfohq-* >/dev/null 2>&1'
 MYSQL=(mysql); args=("$@"); for i in "${!args[@]}"; do [[ ${args[$i]} == --mysql-defaults ]] && MYSQL=(mysql --defaults-extra-file="${args[$((i + 1))]}"); done
-LEFT=$("${MYSQL[@]}" -N -e "SHOW DATABASES LIKE 'hqchk%'" 2>/dev/null | wc -l)
-check 'no check database is left' '[[ $LEFT -eq 0 ]]'
+LEFT=$("${MYSQL[@]}" -N -e "SHOW DATABASES LIKE 'hqchk%'") || LEFT='mysql failed'
+check 'no check database is left' '[[ -z $LEFT ]]'
 
 if [[ $failed -gt 0 ]]; then for f in "$T"/*.log; do echo "--- $f"; tail -n 30 "$f"; done; fi
 echo "$checks checks, $failed failed"
