@@ -165,8 +165,8 @@ docs/tasks/<feature>.md         تصميم كل مرحلة قبل تنفيذها
 
 - [x] 7.1 (هنا) `provisioning_jobs` و `agent_tokens`، و endpoints `GET /agent/jobs` و `claim` و `result`، ومدة الحجز وتجديده، وقايمة «مراجعة».
 - [x] 7.2 (البلجن) `tools/agent/wfo-agent.php`: ملفات حالة محلية، تحقق من الحقول، `proc_open` بـ array، حد محلي للإنشاء، يبعت `result_code` و `failed_step` و `trace_id` بس، وعمره ما يعيد سكربت الإنشاء.
-- [ ] 7.3 دعوة أدمن الشركة بعد أول فحص ناجح، و job `resend_invite`.
-- [ ] 7.4 `tools/remove_failed_company.sh` ودليل تركيب الوكيل بأوامر نسخ ولصق.
+- [x] 7.3 دعوة أدمن الشركة بعد أول فحص ناجح، و job `resend_invite`.
+- [x] 7.4 `tools/remove_failed_company.sh` ودليل تركيب الوكيل بأوامر نسخ ولصق.
 
 **شرط القبول:** على staging، شركة من ضغطة في HQ لحد أول فحص، وقطع الوكيل في كل نقطة من جدول الاسترجاع من غير ما يتعمل موقع مرتين.
 
