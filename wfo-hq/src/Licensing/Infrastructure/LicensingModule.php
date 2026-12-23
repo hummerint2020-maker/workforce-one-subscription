@@ -32,6 +32,7 @@ final class LicensingModule
         }, 40);
         add_action('admin_notices', static function () use ($plugin): void {
             self::signingNotice($plugin);
+            StagingLicence::notice();
         });
 
         add_action(PurgeCron::HOOK, static function () use ($plugin): void {
