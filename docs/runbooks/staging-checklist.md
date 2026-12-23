@@ -1,7 +1,7 @@
 # تجربة الموقع التجريبي (المرحلة 9.2 و9.3)
 
 القايمة دي بتجرّب المسار كله على سيرفر تجريبي قبل أي عميل حقيقي. كل خطوة فيها اللي تعمله، واللي المفروض تشوفه،
-والأمر اللي تنسخ نتيجته وتبعتهالي. الأوامر **بتقرا بس**، مابتغيّرش حاجة، ومابتطبعش أسماء أو إيميلات أو مفاتيح.
+والأمر اللي تنسخ نتيجته وتبعتهالي. أوامر الحالة **بتقرا بس**، ومابتطبعش أسماء أو إيميلات أو مفاتيح.
 
 جزئين لسه مستنيين قرارك: دعوة الموظف وتنبيه البريك لأدمن الشركة (المرحلة 9.4)، وطريقة تقصير الترخيص في تجربة
 وقوع HQ. الخطوات بتاعتهم معلّمة **(بعد قرارك)**، وتقدر تعدّيها دلوقتي.
@@ -9,36 +9,68 @@
 ## قبل ما تبدأ
 
 - سيرفر CloudPanel تجريبي ودومين تجريبي (مش دومين العملاء).
-- HQ متركّب على دومينه، ومفتاح التوقيع معمول (`wp wfo-hq signing-key create`).
-- الوكيل متركّب على السيرفر بخطوات [دليل تركيب الوكيل](https://github.com/hummerint2020-maker/Saas-workforceone-app/blob/claude/project-thread-40fcyd/tools/agent/README.md).
+- HQ متركّب على دومينه، ومفتاح التوقيع معمول (`wp wfo-hq signing-key create`). الأمر ده بيطبع سطر المفتاح العام،
+  شكله `'2026a' => '...',`. احتفظ بالسطر ده، هتحتاجه في الخطوة 2 (وتقدر تشوفه تاني بـ `wp wfo-hq signing-key list`).
+- الوكيل متركّب على سيرفر الشركات بخطوات [دليل تركيب الوكيل](https://github.com/hummerint2020-maker/Saas-workforceone-app/blob/claude/project-thread-40fcyd/tools/agent/README.md).
 - مواقع الشركات بتبعت إيميل (SMTP). لو لسه، الدعوة هتتعمل بكلمة السر من ملف الدخول، والتجربة تكمل عادي.
 
 ## أوامر الحالة
 
-على سيرفر HQ: الملف مش جوّه البلجن، فنزّله مرة واحدة (و`acme` هو اسم الشركة التجريبية):
+في الأوامر تحت، `acme` هو اسم الشركة التجريبية، و`<الدومين>` هو الدومين التجريبي.
+
+**على سيرفر HQ.** الملف مش جوّه البلجن، فنزّله مرة واحدة في مكان يقدر مستخدم الموقع يقراه:
 
 ```bash
-curl -fsSL -o /root/hq_status.php https://raw.githubusercontent.com/hummerint2020-maker/workforce-one-subscription/claude/project-thread-ztiw2f/tools/staging/hq_status.php
-sudo -u <مستخدم موقع HQ> -H -- wp --path=<مجلد HQ> eval-file /root/hq_status.php acme
+curl -fsSL -o /usr/local/share/wfo-hq_status.php https://raw.githubusercontent.com/hummerint2020-maker/workforce-one-subscription/claude/project-thread-ztiw2f/tools/staging/hq_status.php
+chmod 644 /usr/local/share/wfo-hq_status.php
 ```
 
-على سيرفر الشركات (الملف جاي مع الوكيل):
+مستخدم موقع HQ تلاقيه في CloudPanel: **Sites** ← موقع HQ ← **Site User**. ومجلده `/home/<المستخدم>/htdocs/<دومين HQ>`.
 
 ```bash
-sudo -u wfo-acme -H -- wp --path=/home/wfo-acme/htdocs/acme.<الدومين> eval-file /opt/wfo-agent/tools/staging/site_status.php
+sudo -u <مستخدم HQ> -H -- wp --path=/home/<مستخدم HQ>/htdocs/<دومين HQ> eval-file /usr/local/share/wfo-hq_status.php acme
 ```
+
+**على سيرفر الشركات.** لو الملف مش موجود في `/opt/wfo-agent/tools/staging/` (نسخة الوكيل أقدم منه)، نزّله:
+
+```bash
+test -f /opt/wfo-agent/tools/staging/site_status.php && cp /opt/wfo-agent/tools/staging/site_status.php /usr/local/share/wfo-site_status.php \
+  || curl -fsSL -o /usr/local/share/wfo-site_status.php https://raw.githubusercontent.com/hummerint2020-maker/Saas-workforceone-app/claude/project-thread-40fcyd/tools/staging/site_status.php
+chmod 644 /usr/local/share/wfo-site_status.php
+```
+
+```bash
+sudo -u wfo-acme -H -- wp --path=/home/wfo-acme/htdocs/acme.<الدومين> eval-file /usr/local/share/wfo-site_status.php
+```
+
+في ناتج الموقع، السطر `licence` هو المهم: `applied` هو اللي الموقع شغّال بيه فعلًا، و`enforced=yes` معناها إن
+الترخيص بيتطبّق. لو `enforced=no` أو `reason=no_trusted_keys`، الموقع مش بيصدّق HQ والتجربة مش هتبيّن حاجة.
 
 ## 9.2: المسار كله
 
 | # | اعمل | المفروض تشوف | ابعتلي |
 |---|------|--------------|--------|
-| 1 | في HQ: **Companies** → شركة جديدة `acme`، خطة، و"Create the site now" متعلّمة. | الشغلانة تبقى running خلال دقيقة أو اتنين، وsucceeded خلال نص ساعة. | `hq_status.php acme` |
-| 2 | افتح عنوان الموقع. | صفحة "Being prepared" لحد أول فحص للترخيص، وبعدها البرنامج عادي. | `site_status.php` (السطر `licence` يقول `mode=full`) |
-| 3 | في صفحة الشركة في HQ: **Send invite**. | إيميل "اعمل كلمة السر" يوصل لأدمن الشركة، و`admin_invite=sent`. | `hq_status.php acme` |
-| 4 | ادخل كأدمن الشركة، وضيف موظف بإيميل. **(بعد قرارك)** | الموظف يوصله إيميل دعوة ويدخل بنفسه. | `site_status.php` (`users` فيه `employee=1`) |
-| 5 | الموظف يعمل حضور، ويبدأ بريك ويسيبه يعدّي الحد. | التنبيه يوصل لأدمن الشركة، ومايوصلش لحساب الدعم بتاعك. **(بعد قرارك)** | `site_status.php` (السطر `break alerts`) |
-| 6 | في HQ: **Invoices** → فاتورة التجديد → **Record payment** برقم عملية تجريبي. | الفترة تتمد شهر في `subscription`. | `hq_status.php acme` |
+| 1 | في HQ: **Companies** ← شركة جديدة `acme`، خطة، و"Create the site now" متعلّمة. | الشغلانة تبقى running خلال دقيقة أو اتنين، وsucceeded خلال نص ساعة. | `hq_status` |
+| 2 | خلّي الموقع يصدّق مفتاح HQ التجريبي (الأمر تحت الجدول)، وبعدين افتح عنوان الموقع. | صفحة "Being prepared"، وبعد أول فحص للترخيص البرنامج عادي. | `site_status` (المفروض `applied=full enforced=yes`) |
+| 3 | في صفحة الشركة في HQ: **Send invite**. | إيميل "اعمل كلمة السر" يوصل لأدمن الشركة، و`admin_invite=sent`. | `hq_status` |
+| 4 | ادخل كأدمن الشركة، وضيف موظف بإيميل. **(بعد قرارك)** | الموظف يوصله إيميل دعوة ويدخل بنفسه. | `site_status` (`users` فيه `employee=1`) |
+| 5 | الموظف يعمل حضور، ويبدأ بريك ويسيبه يعدّي الحد. **(بعد قرارك)** | التنبيه يوصل لأدمن الشركة، ومايوصلش لحساب الدعم بتاعك. | `site_status` (السطر `break alerts`) |
+| 6 | في HQ: **Invoices** ← فاتورة التجديد ← **Record payment** برقم عملية تجريبي. | الفترة تتمد شهر في `subscription`. | `hq_status` |
 | 7 | في الموقع، أدمن الشركة يصدّر الموظفين والرواتب. | الملفات تنزل كاملة. | مفيش، قولّي نزلت ولا لأ |
+
+أمر الخطوة 2: حط سطر المفتاح العام من HQ زي ما هو مكان `<سطر المفتاح>`، بين القوسين `[ ]`:
+
+```bash
+sudo -u wfo-acme -H -- wp --path=/home/wfo-acme/htdocs/acme.<الدومين> config set WFO_HQ_TRUSTED_KEYS "[<سطر المفتاح>]" --raw --type=constant
+```
+
+مثال: `"['2026a' => 'sgU__Adb...',]"`. بعدها السطر `licence` مايقولش `no_trusted_keys` تاني.
+
+وبعدها في صفحة الاشتراك في الموقع اضغط **Ask HQ now**. الخطوة دي للموقع التجريبي بس: قبل الإطلاق المفتاح الحقيقي
+بيتحط في البلجن نفسه، فمش هتحتاجها مع العملاء.
+
+في الخطوة 5: لو إشعارات البريك داخل البرنامج مقفولة في الإعدادات، العدّاد هيفضل صفر حتى لو التنبيه اتبعت على
+الموبايل. اتأكد إنها مفتوحة قبل الخطوة.
 
 لو أي خطوة وقفت: ابعتلي ناتج الأمرين، وآخر 30 سطر من `/var/log/wfo-agent.log`.
 
@@ -46,23 +78,30 @@ sudo -u wfo-acme -H -- wp --path=/home/wfo-acme/htdocs/acme.<الدومين> eva
 
 الفكرة: الموقع يفضل يسجّل الحضور وHQ واقع، ومايضيعش أي سطر، ولما الفلوس تتدفع يرجع كامل.
 
-1. الموظف يعمل حضور، وابعتلي `site_status.php` (رقم `events today`).
-2. اقطع HQ عن موقع الشركة بس، على سيرفر الشركات:
+1. الموظف يعمل حضور. ابعتلي `site_status` واحتفظ بالرقمين `total` و`last_id` من السطر `attendance`.
+2. اقطع HQ عن سيرفر الشركات. ده بيقطعه عن كل المواقع اللي على السيرفر وعن الوكيل كمان، فأخطاء في سجل الوكيل
+   وقت التجربة طبيعية:
    ```bash
-   cp /etc/hosts /root/hosts.before-hq-test
-   echo "127.0.0.2 <دومين HQ>" >> /etc/hosts
+   cp -n /etc/hosts /root/hosts.before-hq-test
+   grep -q wfo-hq-test /etc/hosts || echo "192.0.2.1 <دومين HQ> # wfo-hq-test" >> /etc/hosts
+   getent hosts <دومين HQ>
    ```
+   آخر أمر لازم يطبع `192.0.2.1`. لو السيرفر عمل restart وقت التجربة، شغّل `getent` تاني: بعض السيرفرات بترجّع
+   الملف لوضعه الأصلي، ولو ده حصل شغّل الأمرين اللي قبله تاني.
 3. استنى لحد ما الترخيص يخلص. عادي ده 7 أيام. طريقة تقصيره للموقع التجريبي بس مستنية قرارك. **(بعد قرارك)**
-4. المفروض تشوف `mode=limited`: الحضور شغّال، والتعديلات الإدارية مقفولة. الموظف يعمل حضور وانصراف،
-   وأدمن الشركة يجرّب تصدير الموظفين (لازم يشتغل). ابعتلي `site_status.php` (رقم `events today` زاد، مانقصش).
+4. المفروض تشوف `applied=limited enforced=yes`: الحضور شغّال، والتعديلات الإدارية مقفولة. الموظف يعمل حضور
+   وانصراف، وأدمن الشركة يجرّب تصدير الموظفين (لازم يشتغل). ابعتلي `site_status`: `total` و`last_id` لازم
+   يكونوا أكبر من اللي في الخطوة 1.
 5. رجّع HQ:
    ```bash
-   cp /root/hosts.before-hq-test /etc/hosts
+   sed -i '/# wfo-hq-test$/d' /etc/hosts
+   getent hosts <دومين HQ>
    ```
-6. في HQ سجّل الدفع لو فيه فاتورة متأخرة. في الموقع، صفحة الاشتراك → **Ask HQ now**.
-7. المفروض تشوف `mode=full` تاني. ابعتلي `site_status.php` و`hq_status.php acme`.
+   آخر أمر لازم يطبع عنوان HQ الحقيقي، مش `192.0.2.1`.
+6. في HQ سجّل الدفع لو فيه فاتورة متأخرة. في الموقع، صفحة الاشتراك ← **Ask HQ now**.
+7. المفروض تشوف `applied=full enforced=yes` تاني. ابعتلي `site_status` و`hq_status`.
 
 ## بعد التجربة
 
 - امسح الشركة التجريبية من CloudPanel، أو سيبها للتجارب الجاية.
-- اتأكد إن `/etc/hosts` رجع زي ما كان: `diff /root/hosts.before-hq-test /etc/hosts` مايطبعش حاجة.
+- اتأكد إن القطع اتشال: `grep -c wfo-hq-test /etc/hosts` لازم يطبع `0`.
