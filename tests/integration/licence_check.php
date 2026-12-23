@@ -46,6 +46,7 @@ wfohq_same([$plugin->signer()->kid(), $slug, $site, 'setup', 'pending_setup', 'b
 wfohq_same(['max_employees' => 25, 'max_daily_workers' => 10], $payload['limits'] ?? null, 'the plan limits');
 wfohq_same(35, count(array_filter($payload['features'] ?? [], static fn ($v): bool => $v === true)), 'the 35 features, as booleans');
 wfohq_same(7 * 86400, ($payload['exp'] ?? 0) - ($payload['iat'] ?? 0), 'valid for 7 days');
+wfohq_same(7 * 86400, \WfoHq\Licensing\Infrastructure\StagingLicence::seconds(), 'this HQ is not set for short licences: 7 days');
 $licence = $plugin->licences()->forCompany($company);
 wfohq_same($site, $licence?->siteHost, 'the first check binds the licence to its site');
 wfohq_same(1, wfohq_audit_count('licence.site_bound', 'licence', (int) $licence?->id), 'licence.site_bound logged');
@@ -201,4 +202,13 @@ wfohq_same(0, $raw, 'rate buckets hold hashes, not addresses');
 
 unset($_SERVER['REMOTE_ADDR']);
 wp_set_current_user(0);
+// A staging HQ with short licences (PLAN.md 9.3): the same check, signed for 10 minutes.
+$short = new \WfoHq\Licensing\Application\CheckService(new \WfoHq\Licensing\Infrastructure\WpdbLicenceRepository($plugin->db()), $plugin->companies(), $plugin->licenceStates(), $plugin->signer(), $plugin->transaction(), $plugin->audit(), $plugin->clock(), 600);
+[$shortCompany] = wfohq_new_company('chkshort');
+$shortSite = $plugin->companies()->get($shortCompany)->slug . '.example.com';
+$shortKey = 'Bearer ' . $plugin->licences()->issue($shortCompany, 'integration test');
+$shortBody = wfohq_licence_body($shortSite);
+$shortResult = $short->check(\WfoHq\Licensing\Domain\LicenceKey::parseBearer($shortKey), $shortBody, '198.51.100.1');
+$shortVerified = Token::verify($shortResult->token, $keys, $shortSite, $shortBody['nonce'], time());
+wfohq_same(600, $shortVerified['ok'] ? ($shortVerified['payload']['exp'] - $shortVerified['payload']['iat']) : null, 'a staging HQ with short licences signs them for its minutes');
 wfohq_finish();

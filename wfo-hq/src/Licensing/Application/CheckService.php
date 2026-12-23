@@ -7,6 +7,7 @@ use WfoHq\Licensing\Domain\CheckRequest;
 use WfoHq\Licensing\Domain\Checkin;
 use WfoHq\Licensing\Domain\Licence;
 use WfoHq\Licensing\Domain\LicenceKey;
+use WfoHq\Licensing\Domain\LicenceLifetime;
 use WfoHq\Licensing\Domain\LicencePayload;
 use WfoHq\Licensing\Domain\SiteHost;
 use WfoHq\Licensing\Domain\Token;
@@ -21,8 +22,6 @@ use WfoHq\Platform\Errors\DomainError;
  */
 final class CheckService
 {
-    public const TOKEN_DAYS = 7;
-
     public function __construct(
         private readonly LicenceRepository $licences,
         private readonly CompanyService $companies,
@@ -31,6 +30,7 @@ final class CheckService
         private readonly Transaction $transaction,
         private readonly Audit $audit,
         private readonly Clock $clock,
+        private readonly int $tokenSeconds = LicenceLifetime::DEFAULT_SECONDS,
     ) {
     }
 
@@ -92,7 +92,7 @@ final class CheckService
                 $resolved['features'],
                 $subscription?->periodEnd?->setTimezone(new \DateTimeZone('Africa/Cairo'))->format('Y-m-d'),
                 $now->getTimestamp(),
-                $now->modify('+' . self::TOKEN_DAYS . ' days')->getTimestamp()
+                $now->getTimestamp() + $this->tokenSeconds
             );
             $encoded = Token::encodedPayload($payload->toJson());
             $token = Token::join($encoded, $this->signer->sign(Token::message($encoded)));

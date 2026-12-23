@@ -245,7 +245,7 @@ final class Plugin
 
     public function licenceCheck(): CheckService
     {
-        return $this->licenceCheck ??= new CheckService(new WpdbLicenceRepository($this->db()), $this->companies(), $this->licenceStates(), $this->signer(), $this->transaction(), $this->audit(), $this->clock());
+        return $this->licenceCheck ??= new CheckService(new WpdbLicenceRepository($this->db()), $this->companies(), $this->licenceStates(), $this->signer(), $this->transaction(), $this->audit(), $this->clock(), \WfoHq\Licensing\Infrastructure\StagingLicence::seconds());
     }
 
     public function licensingPurge(): CheckinsPurgeService

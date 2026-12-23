@@ -6,6 +6,7 @@ use PHPUnit\Framework\TestCase;
 use WfoHq\Licensing\Domain\Base64Url;
 use WfoHq\Licensing\Domain\CheckRequest;
 use WfoHq\Licensing\Domain\LicenceKey;
+use WfoHq\Licensing\Domain\LicenceLifetime;
 use WfoHq\Licensing\Domain\LicencePayload;
 use WfoHq\Licensing\Domain\Mode;
 use WfoHq\Licensing\Domain\ModePolicy;
@@ -34,6 +35,23 @@ final class LicensingTest extends TestCase
         $sibling = $text;
         $sibling[21] = $alphabet[$last ^ 1];
         $this->assertNull(Base64Url::decode($sibling), 'a different last character (same bytes in a lax decoder) is refused');
+    }
+
+    public function testLicenceLifetimeIsShortOnlyOnAStagingHq(): void
+    {
+        $week = 7 * 86400;
+        $this->assertSame($week, LicenceLifetime::seconds(null, 'staging'), 'no constant: 7 days');
+        $this->assertSame(600, LicenceLifetime::seconds(10, 'staging'));
+        $this->assertSame(10, LicenceLifetime::shortMinutes(10, 'staging'));
+        foreach (['production', 'development', 'local', ''] as $env) {
+            $this->assertSame($week, LicenceLifetime::seconds(10, $env), 'ignored outside staging: ' . $env);
+        }
+        foreach ([4, 1441, 0, -5, '10', 10.0, true, [10]] as $bad) {
+            $this->assertSame($week, LicenceLifetime::seconds($bad, 'staging'), 'only a whole number 5 to 1440: ' . var_export($bad, true));
+            $this->assertNull(LicenceLifetime::shortMinutes($bad, 'staging'));
+        }
+        $this->assertSame(300, LicenceLifetime::seconds(5, 'staging'));
+        $this->assertSame(86400, LicenceLifetime::seconds(1440, 'staging'));
     }
 
     public function testLicenceKey(): void
