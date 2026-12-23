@@ -164,7 +164,7 @@ docs/tasks/<feature>.md         تصميم كل مرحلة قبل تنفيذها
 ## المرحلة 7: إنشاء الشركات والوكيل
 
 - [x] 7.1 (هنا) `provisioning_jobs` و `agent_tokens`، و endpoints `GET /agent/jobs` و `claim` و `result`، ومدة الحجز وتجديده، وقايمة «مراجعة».
-- [ ] 7.2 (البلجن) `tools/agent/wfo-agent.php`: ملفات حالة محلية، تحقق من الحقول، `proc_open` بـ array، حد محلي للإنشاء، يبعت `result_code` و `failed_step` و `trace_id` بس، وعمره ما يعيد سكربت الإنشاء.
+- [x] 7.2 (البلجن) `tools/agent/wfo-agent.php`: ملفات حالة محلية، تحقق من الحقول، `proc_open` بـ array، حد محلي للإنشاء، يبعت `result_code` و `failed_step` و `trace_id` بس، وعمره ما يعيد سكربت الإنشاء.
 - [ ] 7.3 دعوة أدمن الشركة بعد أول فحص ناجح، و job `resend_invite`.
 - [ ] 7.4 `tools/remove_failed_company.sh` ودليل تركيب الوكيل بأوامر نسخ ولصق.
 
