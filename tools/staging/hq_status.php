@@ -32,7 +32,7 @@ foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT number, kind, status,
 foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT kind, amount_minor, currency, method, received_at FROM {$wfohq_p}payments WHERE company_id = %d ORDER BY id", $wfohq_id), ARRAY_A) as $wfohq_row) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
     $wfohq_line('payment', $wfohq_row);
 }
-foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT key_prefix, status, site_host, last_check_at, last_mode_sent, last_mode_applied, last_mode_applied_at, last_employees, last_daily_workers, last_plugin_version FROM {$wfohq_p}licences WHERE company_id = %d ORDER BY id", $wfohq_id), ARRAY_A) as $wfohq_row) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT id, status, site_host, last_check_at, last_mode_sent, last_mode_applied, last_mode_applied_at, last_employees, last_daily_workers, last_plugin_version FROM {$wfohq_p}licences WHERE company_id = %d ORDER BY id", $wfohq_id), ARRAY_A) as $wfohq_row) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
     $wfohq_line('licence', $wfohq_row);
 }
 foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT id, type, status, stage, result_code, failed_step, finished_at FROM {$wfohq_p}provisioning_jobs WHERE company_id = %d ORDER BY id", $wfohq_id), ARRAY_A) as $wfohq_row) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
