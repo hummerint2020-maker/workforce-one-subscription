@@ -115,7 +115,8 @@ cd / && WP_CLI_CONFIG_PATH=/dev/null wp --allow-root --skip-packages --skip-plug
    getent hosts <دومين HQ>
    ```
    آخر أمر لازم يطبع عنوان HQ الحقيقي، مش `192.0.2.1`.
-7. في HQ سجّل الدفع لو فيه فاتورة متأخرة. في الموقع، صفحة الاشتراك ← **Ask HQ now**.
+7. في HQ سجّل الدفع لو فيه فاتورة متأخرة. في الموقع، صفحة الاشتراك ← **Ask HQ now**. لو قال "HQ not reachable" أول ما رجّعته،
+   استنى دقيقة (الزرار بيقول إمتى ينفع تاني) واضغطه تاني.
 8. المفروض تشوف `applied=full enforced=yes` تاني. ابعتلي `site_status` و`hq_status`.
 
 ## بعد التجربة
