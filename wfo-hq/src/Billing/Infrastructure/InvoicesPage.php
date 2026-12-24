@@ -20,6 +20,7 @@ use WfoHq\Platform\Clock\Clock;
 use WfoHq\Platform\Db\Dates;
 use WfoHq\Platform\Money\Minor;
 use WfoHq\Platform\Security\Capabilities;
+use WfoHq\Subscriptions\Domain\BillingPeriod;
 
 /** Invoices: the list with filters, and one invoice with its payments and forms. */
 final class InvoicesPage
@@ -163,7 +164,8 @@ final class InvoicesPage
                 esc_html(Minor::format($payment->amountMinor)),
                 esc_html($payment->method),
                 esc_html($payment->sourceRef),
-                esc_html(Time::show(Dates::toDb($payment->receivedAt), 'Y-m-d')),
+                // The day is a Cairo day (PaymentService::receivedAt), whatever time zone this WordPress shows.
+                esc_html($payment->receivedAt->setTimezone(new \DateTimeZone(BillingPeriod::ZONE))->format('Y-m-d')),
                 esc_html($payment->note)
             );
             $left = Balance::refundable($payment, $payments);
@@ -191,7 +193,7 @@ final class InvoicesPage
             }
             echo '</select></td></tr>';
             printf('<tr><th>%s</th><td><input type="text" name="source_ref" value="%s" required maxlength="100"><p class="description">%s</p></td></tr>', esc_html__('Reference', 'wfo-hq'), esc_attr($old['source_ref'] ?? ''), esc_html__('The transfer or receipt number. The same number cannot be recorded twice.', 'wfo-hq'));
-            printf('<tr><th>%s</th><td><input type="date" name="received_on" value="%s" required></td></tr>', esc_html__('Day the money arrived', 'wfo-hq'), esc_attr($old['received_on'] ?? $now->setTimezone(wp_timezone())->format('Y-m-d')));
+            printf('<tr><th>%s</th><td><input type="date" name="received_on" value="%s" required></td></tr>', esc_html__('Day the money arrived', 'wfo-hq'), esc_attr($old['received_on'] ?? $now->setTimezone(new \DateTimeZone(BillingPeriod::ZONE))->format('Y-m-d')));
             printf('<tr><th>%s</th><td><input type="text" name="note" value="%s" maxlength="255" class="regular-text"></td></tr></table>', esc_html__('Note', 'wfo-hq'), esc_attr($old['note'] ?? ''));
             printf('<p><button class="button button-primary" type="submit">%s</button></p></form>', esc_html__('Record payment', 'wfo-hq'));
         }
