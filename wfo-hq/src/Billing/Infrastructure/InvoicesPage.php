@@ -20,7 +20,6 @@ use WfoHq\Platform\Clock\Clock;
 use WfoHq\Platform\Db\Dates;
 use WfoHq\Platform\Money\Minor;
 use WfoHq\Platform\Security\Capabilities;
-use WfoHq\Subscriptions\Domain\BillingPeriod;
 
 /** Invoices: the list with filters, and one invoice with its payments and forms. */
 final class InvoicesPage
@@ -98,7 +97,7 @@ final class InvoicesPage
                 esc_html($invoice->kind->value),
                 esc_html(self::period($invoice)),
                 esc_html(Minor::format($invoice->amountMinor)),
-                esc_html(Time::show(Dates::toDb($invoice->dueAt), 'Y-m-d')),
+                esc_html(Time::day(Dates::toDb($invoice->dueAt))),
                 esc_html(self::statusLabel($invoice, $now))
             );
         }
@@ -135,7 +134,7 @@ final class InvoicesPage
         self::row(__('Kind', 'wfo-hq'), $invoice->kind->value);
         self::row(__('Plan', 'wfo-hq'), ($plan !== null ? $plan->nameEn . ' · ' : '') . $invoice->cycle->value);
         self::row(__('Period', 'wfo-hq'), self::period($invoice));
-        self::row(__('Issued / due', 'wfo-hq'), Time::show(Dates::toDb($invoice->issuedAt), 'Y-m-d') . ' · ' . Time::show(Dates::toDb($invoice->dueAt), 'Y-m-d'));
+        self::row(__('Issued / due', 'wfo-hq'), Time::day(Dates::toDb($invoice->issuedAt)) . ' · ' . Time::day(Dates::toDb($invoice->dueAt)));
         self::row(__('Subtotal', 'wfo-hq'), Minor::format($invoice->subtotalMinor) . ' EGP');
         self::row(__('Tax', 'wfo-hq'), Minor::format($invoice->taxMinor) . ' EGP');
         self::row(__('Total', 'wfo-hq'), Minor::format($invoice->amountMinor) . ' EGP');
@@ -164,8 +163,7 @@ final class InvoicesPage
                 esc_html(Minor::format($payment->amountMinor)),
                 esc_html($payment->method),
                 esc_html($payment->sourceRef),
-                // The day is a Cairo day (PaymentService::receivedAt), whatever time zone this WordPress shows.
-                esc_html($payment->receivedAt->setTimezone(new \DateTimeZone(BillingPeriod::ZONE))->format('Y-m-d')),
+                esc_html(Time::day(Dates::toDb($payment->receivedAt))), // a Cairo day (PaymentService::receivedAt)
                 esc_html($payment->note)
             );
             $left = Balance::refundable($payment, $payments);
@@ -193,7 +191,7 @@ final class InvoicesPage
             }
             echo '</select></td></tr>';
             printf('<tr><th>%s</th><td><input type="text" name="source_ref" value="%s" required maxlength="100"><p class="description">%s</p></td></tr>', esc_html__('Reference', 'wfo-hq'), esc_attr($old['source_ref'] ?? ''), esc_html__('The transfer or receipt number. The same number cannot be recorded twice.', 'wfo-hq'));
-            printf('<tr><th>%s</th><td><input type="date" name="received_on" value="%s" required></td></tr>', esc_html__('Day the money arrived', 'wfo-hq'), esc_attr($old['received_on'] ?? $now->setTimezone(new \DateTimeZone(BillingPeriod::ZONE))->format('Y-m-d')));
+            printf('<tr><th>%s</th><td><input type="date" name="received_on" value="%s" required></td></tr>', esc_html__('Day the money arrived', 'wfo-hq'), esc_attr($old['received_on'] ?? $now->setTimezone(new \DateTimeZone(Time::BILLING_ZONE))->format('Y-m-d')));
             printf('<tr><th>%s</th><td><input type="text" name="note" value="%s" maxlength="255" class="regular-text"></td></tr></table>', esc_html__('Note', 'wfo-hq'), esc_attr($old['note'] ?? ''));
             printf('<p><button class="button button-primary" type="submit">%s</button></p></form>', esc_html__('Record payment', 'wfo-hq'));
         }
@@ -226,7 +224,7 @@ final class InvoicesPage
         if ($invoice->coversStart === null || $invoice->coversEnd === null) {
             return __('Starts when the first period starts', 'wfo-hq');
         }
-        return Time::show(Dates::toDb($invoice->coversStart), 'Y-m-d') . ' → ' . Time::show(Dates::toDb($invoice->coversEnd), 'Y-m-d');
+        return Time::day(Dates::toDb($invoice->coversStart)) . ' → ' . Time::day(Dates::toDb($invoice->coversEnd));
     }
 
     /**
@@ -235,7 +233,7 @@ final class InvoicesPage
      */
     private static function periodChange(array $before, array $after): string
     {
-        $end = static fn (array $side): string => is_string($side['period_end'] ?? null) ? Time::show($side['period_end'], 'Y-m-d') : '—';
+        $end = static fn (array $side): string => is_string($side['period_end'] ?? null) ? Time::day($side['period_end']) : '—';
         return ' · ' . sprintf(__('period end %1$s → %2$s', 'wfo-hq'), $end($before), $end($after));
     }
 

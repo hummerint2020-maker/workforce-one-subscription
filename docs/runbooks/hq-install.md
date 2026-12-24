@@ -17,7 +17,7 @@
 
 ## 2. على السيرفر: الإعدادات والإضافة
 
-غيّر أول تلات سطور لبياناتك، وبعدين الصق البلوك كله:
+في كل بلوك تحت، غيّر أول تلات سطور لبياناتك (نفس البيانات في كل البلوكات)، وبعدين الصق البلوك كله:
 
 ```bash
 U=<مستخدم الموقع>
@@ -31,6 +31,7 @@ $H option update timezone_string Africa/Cairo
 
 # الإضافة من GitHub.
 apt-get update && apt-get install -y git zip
+rm -rf /opt/wfo-hq-src /tmp/wfo-hq.zip
 git clone --depth 1 https://github.com/hummerint2020-maker/workforce-one-subscription.git /opt/wfo-hq-src
 cd /opt/wfo-hq-src && zip -qr /tmp/wfo-hq.zip wfo-hq && chmod 644 /tmp/wfo-hq.zip && cd /
 # --user: الأدمن ده بس اللي هيشوف قايمة HQ.
@@ -45,6 +46,11 @@ rm -f /tmp/wfo-hq.zip
 المفتاح بيتحط في فولدر **بره** موقع الويب، ومحدش غير مستخدم الموقع يقدر يقراه.
 
 ```bash
+U=<مستخدم الموقع>
+D=<دومين HQ>
+A=<اسم أدمن WordPress>
+H="sudo -u $U -H -- wp --path=/home/$U/htdocs/$D"
+cd /
 install -d -o "$U" -g "$U" -m 700 /home/$U/wfohq-keys
 $H wfo-hq signing-key create --file=/home/$U/wfohq-keys/hq.key
 $H config set WFOHQ_SIGNING_KEY_FILE /home/$U/wfohq-keys/hq.key --type=constant
@@ -61,14 +67,27 @@ $H wfo-hq signing-key list
 الفواتير والتنبيهات بتشتغل من الكرون. كده بيشتغل كل دقيقة حتى لو محدش فاتح الموقع:
 
 ```bash
+U=<مستخدم الموقع>
+D=<دومين HQ>
+A=<اسم أدمن WordPress>
+H="sudo -u $U -H -- wp --path=/home/$U/htdocs/$D"
+cd /
 $H config set DISABLE_WP_CRON true --raw --type=constant
 ( crontab -u "$U" -l 2>/dev/null | grep -v 'cron event run'; echo "* * * * * /usr/local/bin/wp --path=/home/$U/htdocs/$D cron event run --due-now --quiet >/dev/null 2>&1" ) | crontab -u "$U" -
 crontab -u "$U" -l
 ```
 
+آخر أمر لازم يطبع سطر الكرون. لو عدّلت كرون الموقع بعد كده من شاشة **Cron Jobs** في CloudPanel، شغّل `crontab -u <مستخدم الموقع> -l`
+تاني واتأكد إن السطر لسه موجود.
+
 ## 5. للسيرفر التجريبي بس
 
 ```bash
+U=<مستخدم الموقع>
+D=<دومين HQ>
+A=<اسم أدمن WordPress>
+H="sudo -u $U -H -- wp --path=/home/$U/htdocs/$D"
+cd /
 $H config set WP_ENVIRONMENT_TYPE staging --type=constant
 ```
 

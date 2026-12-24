@@ -45,7 +45,7 @@ final class SubscriptionPanel
             ? __('set by billing (invoices and payments move it)', 'wfo-hq')
             : __('set by hand (billing leaves it alone)', 'wfo-hq')));
         self::row(__('Billing', 'wfo-hq'), $subscription->cycle->value);
-        self::row(__('Period', 'wfo-hq'), $subscription->periodStart !== null ? Time::show(Dates::toDb($subscription->periodStart), 'Y-m-d') . ' → ' . Time::show($subscription->periodEnd !== null ? Dates::toDb($subscription->periodEnd) : null, 'Y-m-d') : __('Not started (starts with billing)', 'wfo-hq'));
+        self::row(__('Period', 'wfo-hq'), $subscription->periodStart !== null ? Time::day(Dates::toDb($subscription->periodStart)) . ' → ' . Time::day($subscription->periodEnd !== null ? Dates::toDb($subscription->periodEnd) : null) : __('Not started (starts with billing)', 'wfo-hq'));
         if ($subscription->trialEndsAt !== null) {
             self::row(__('Trial ends', 'wfo-hq'), Time::show(Dates::toDb($subscription->trialEndsAt)));
         }

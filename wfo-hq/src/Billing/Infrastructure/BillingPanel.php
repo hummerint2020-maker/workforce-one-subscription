@@ -96,7 +96,7 @@ final class BillingPanel
                     esc_html($invoice->kind->value),
                     esc_html(Minor::format($invoice->amountMinor)),
                     esc_html(Minor::format($owed)),
-                    esc_html(Time::show(Dates::toDb($invoice->dueAt), 'Y-m-d')),
+                    esc_html(Time::day(Dates::toDb($invoice->dueAt))),
                     esc_html($invoice->status->value)
                 );
             }
@@ -116,7 +116,7 @@ final class BillingPanel
             self::issueForm('wfohq_invoice_initial', $s->id, $companyId, __('Issue the first invoice', 'wfo-hq'));
         }
         if ($s->periodEnd !== null) {
-            self::issueForm('wfohq_invoice_renewal', $s->id, $companyId, sprintf(__('Issue the renewal invoice (from %s)', 'wfo-hq'), Time::show(Dates::toDb($s->periodEnd), 'Y-m-d')));
+            self::issueForm('wfohq_invoice_renewal', $s->id, $companyId, sprintf(__('Issue the renewal invoice (from %s)', 'wfo-hq'), Time::day(Dates::toDb($s->periodEnd))));
         }
     }
 

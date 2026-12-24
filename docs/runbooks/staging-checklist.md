@@ -63,11 +63,11 @@ sudo -u wfo-acme -H -- wp --path=/home/wfo-acme/htdocs/acme.<الدومين> eva
 أمر الخطوة 2: حط سطر المفتاح العام من HQ زي ما هو مكان `<سطر المفتاح>`، بين القوسين `[ ]`:
 
 ```bash
-wp --allow-root --skip-plugins --skip-themes --path=/home/wfo-acme/htdocs/acme.<الدومين> config set WFO_HQ_TRUSTED_KEYS "[<سطر المفتاح>]" --raw --type=constant
+cd / && WP_CLI_CONFIG_PATH=/dev/null wp --allow-root --skip-packages --skip-plugins --skip-themes --path=/home/wfo-acme/htdocs/acme.<الدومين> config set WFO_HQ_TRUSTED_KEYS "[<سطر المفتاح>]" --raw --type=constant
 ```
 
-(بـ root مش بمستخدم الموقع: ملف `wp-config.php` في مواقع الشركات مقفول قدام مستخدم الموقع. الأمر ده بيعدّل الملف بس
-ومابيشغّلش الموقع.)
+(بـ root مش بمستخدم الموقع: ملف `wp-config.php` في مواقع الشركات مقفول قدام مستخدم الموقع. الأمر ده بيعدّل الملف بس،
+ومابيشغّلش الموقع ولا أي إعدادات WP-CLI جوه فولدرات الموقع.)
 
 مثال: `"['2026a' => 'sgU__Adb...',]"`. بعدها السطر `licence` مايقولش `no_trusted_keys` تاني.
 
