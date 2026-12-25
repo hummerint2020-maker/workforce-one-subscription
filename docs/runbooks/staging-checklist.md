@@ -60,16 +60,42 @@ sudo -u wfo-acme -H -- wp --path=/home/wfo-acme/htdocs/acme.<الدومين> eva
 | 7 | في صفحة الشركة في HQ: **Issue the renewal invoice**، وبعدين **Record payment** برقم عملية تجريبي تاني. | الفترة تتمد شهر في `subscription`. | `hq_status` |
 | 8 | في الموقع، أدمن الشركة يصدّر الموظفين والرواتب. | الملفات تنزل كاملة. | مفيش، قولّي نزلت ولا لأ |
 
-أمر الخطوة 2: حط سطر المفتاح العام من HQ زي ما هو مكان `<سطر المفتاح>`، بين القوسين `[ ]`:
+أمر الخطوة 2: بيخلّي موقع `acme` يصدّق مفتاح HQ التجريبي. هتحتاج حاجتين من HQ، تلاقيهم في wp-admin ← **Workforce One HQ** ←
+**Signing keys** (السطر اللي جواه بيبقى شكله `'2026a' => '...',`)، أو من أمر `wfo-hq signing-key list` على سيرفر HQ:
+
+- `KID`: اسم المفتاح، زي `2026a` (أول كلمة في سطر الأمر).
+- `PUB`: المفتاح العام نفسه، 43 حرف (تالت كلمة في سطر الأمر، أو اللي بين العلامتين التانيين في سطر الصفحة).
+
+غيّر أول تلات سطور، وبعدين الصق البلوك كله على سيرفر الشركات:
 
 ```bash
-cd / && WP_CLI_CONFIG_PATH=/dev/null wp --allow-root --skip-packages --skip-plugins --skip-themes --path=/home/wfo-acme/htdocs/acme.<الدومين> config set WFO_HQ_TRUSTED_KEYS "[<سطر المفتاح>]" --raw --type=constant
+KID=<اسم المفتاح>
+PUB=<المفتاح العام>
+W=/home/wfo-acme/htdocs/acme.<الدومين>
+cd /
+if [[ $KID =~ ^[a-z0-9]{1,16}$ && $PUB =~ ^[A-Za-z0-9_-]{43}$ ]]; then
+  WP_CLI_CONFIG_PATH=/dev/null wp --allow-root --skip-packages --skip-plugins --skip-themes --path="$W" config set WFO_HQ_TRUSTED_KEYS "['$KID' => '$PUB']" --raw --type=constant
+  php -l "$W/wp-config.php"
+else
+  echo "KID or PUB is not right: nothing was changed. Copy them again."
+fi
 ```
+
+لازم يطبع سطر بيبدأ بـ `Success`، وبعده `No syntax errors detected`. لو طبع `KID or PUB is not right`، ماحصلش أي تغيير:
+انسخهم تاني من غير مسافات ولا علامات. ماتلزقش السطر كله من الأمر أو من الصفحة مكان `PUB`: WP-CLI بيقول `Success`
+والموقع بيقع.
 
 (بـ root مش بمستخدم الموقع: ملف `wp-config.php` في مواقع الشركات مقفول قدام مستخدم الموقع. الأمر ده بيعدّل الملف بس،
 ومابيشغّلش الموقع ولا أي إعدادات WP-CLI جوه فولدرات الموقع.)
 
-مثال: `"['2026a' => 'sgU__Adb...',]"`. بعدها السطر `licence` مايقولش `no_trusted_keys` تاني.
+لو الموقع وقع بعد أمر قديم كتبته بإيدك (صفحة بيضا أو `Parse error`)، الأمر ده بيشيل السطر ويرجّعه:
+
+```bash
+W=/home/wfo-acme/htdocs/acme.<الدومين>
+cd / && WP_CLI_CONFIG_PATH=/dev/null wp --allow-root --skip-packages --skip-plugins --skip-themes --path="$W" config delete WFO_HQ_TRUSTED_KEYS --type=constant && php -l "$W/wp-config.php"
+```
+
+بعد ما المفتاح يتحط صح، السطر `licence` في `site_status` مايقولش `no_trusted_keys` تاني.
 
 وبعدها في صفحة الاشتراك في الموقع اضغط **Ask HQ now**. الخطوة دي للموقع التجريبي بس: قبل الإطلاق المفتاح الحقيقي
 بيتحط في البلجن نفسه، فمش هتحتاجها مع العملاء.
