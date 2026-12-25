@@ -103,4 +103,35 @@ $H config set WP_ENVIRONMENT_TYPE staging --type=constant
 بعد كده: [دليل تركيب الوكيل](https://github.com/hummerint2020-maker/Saas-workforceone-app/blob/claude/project-thread-40fcyd/tools/agent/README.md)
 على سيرفر الشركات، وبعده [قايمة التجربة](staging-checklist.md).
 
+## 7. تحديث HQ لنسخة جديدة
+
+اعمله بس لما أقولك إن فيه نسخة جديدة من HQ، وجرّبه على HQ التجريبي الأول.
+
+1. خد نسخة احتياطية: أمر الخطوة 3 في [دليل النسخ الاحتياطي](hq-backup-restore.md)، واستنى لحد ما يطبع `BACKUP DONE`.
+   لو لسه ماعملتش النسخ الاحتياطي، اعمل الدليل ده الأول.
+2. غيّر أول تلات سطور، والصق البلوك:
+
+```bash
+U=<مستخدم الموقع>
+D=<دومين HQ>
+A=<اسم أدمن WordPress>
+H="sudo -u $U -H -- wp --path=/home/$U/htdocs/$D"
+cd /
+rm -rf /opt/wfo-hq-src /tmp/wfo-hq.zip
+git clone --depth 1 https://github.com/hummerint2020-maker/workforce-one-subscription.git /opt/wfo-hq-src
+cd /opt/wfo-hq-src && zip -qr /tmp/wfo-hq.zip wfo-hq && chmod 644 /tmp/wfo-hq.zip && cd /
+# --force: بيبدّل الكود القديم. مفتاح التوقيع والإعدادات والبيانات مش جوه فولدر الإضافة، فبيفضلوا زي ما هم.
+$H plugin install /tmp/wfo-hq.zip --force --activate --user="$A"
+rm -f /tmp/wfo-hq.zip
+# سكربتات النسخ الاحتياطي بنفس الإصدار:
+test -d /opt/wfo-hq-tools/.git && git -C /opt/wfo-hq-tools pull -q --ff-only && chmod -R a+rX,go-w /opt/wfo-hq-tools
+$H plugin get wfo-hq --field=version
+$H wfo-hq signing-key list
+```
+
+لازم يطبع `Plugin updated successfully` (وسطر `Warning: Plugin 'wfo-hq' is already active` عادي)، وبعده رقم الإصدار، وآخر سطر فيه `(signing now)` زي الأول. لو قاعدة البيانات
+محتاجة تتحدّث، HQ بيحدّثها لوحده أول ما يشتغل. بعدها افتح صفحة **Workforce One HQ** واتأكد إنها بتقول
+`Database version` بنفس الرقمين (زي `17 of 17`). لو الرقمين مختلفين أو ظهرت رسالة حمرا، ماتعملش أي حاجة تانية وابعتلي
+صورتها: النسخة الاحتياطية من الخطوة 1 بترجّع كل حاجة.
+
 لو فقدت دخول HQ: `wp user add-cap <اسم الأدمن> wfohq_manage` بنفس `sudo -u` و`--path` اللي فوق.
