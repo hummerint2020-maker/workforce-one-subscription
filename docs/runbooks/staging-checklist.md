@@ -53,9 +53,9 @@ sudo -u wfo-acme -H -- wp --path=/home/wfo-acme/htdocs/acme.<الدومين> eva
 |---|------|--------------|--------|
 | 1 | في HQ: **Companies** ← شركة جديدة `acme`، الخطة اللي عليها السعر التجريبي، و"Create the site now" متعلّمة. | الشغلانة تبقى running خلال دقيقة أو اتنين، وsucceeded خلال نص ساعة. | `hq_status` |
 | 2 | خلّي الموقع يصدّق مفتاح HQ التجريبي (الأمر تحت الجدول)، وبعدين افتح عنوان الموقع. | صفحة "Being prepared": الموقع مستني الاشتراك يبدأ. | `site_status` (المفروض `applied=setup enforced=yes`) |
-| 3 | في صفحة الشركة في HQ: **Send invite**. | إيميل "Password Reset" يوصل لأدمن الشركة فيه رابط يعمل منه كلمة السر، و`admin_invite=sent`. | `hq_status` |
+| 3 | في صفحة الشركة في HQ: **Send invite**. | إيميل ترحيب يوصل لأدمن الشركة بعنوان "[اسم الشركة] Your Workforce One site is ready"، فيه اسم الدخول ورابط يعمل منه كلمة السر (الرابط يشتغل مرة واحدة ولمدة 24 ساعة)، و`admin_invite=sent`. | `hq_status` |
 | 4 | في صفحة الشركة: **Issue the first invoice**، وبعدين في الفاتورة **Record payment** برقم عملية تجريبي. وفي الموقع، صفحة الاشتراك ← **Ask HQ now**. | الاشتراك يبقى `active`، والموقع يشتغل عادي. | `hq_status` و`site_status` (المفروض `applied=full enforced=yes`) |
-| 5 | ادخل كأدمن الشركة. في **Features** ← Organization Chart فعّل حسابات الموظفين، وبعدين ضيف موظف بإيميل واختار "Send an invitation by email" واكتب اسم دخول. | الموظف يوصله إيميل دعوة ويدخل بنفسه. | `site_status` (`users` فيه `employee=1`) |
+| 5 | ادخل كأدمن الشركة. في **Features** ← Organization Chart فعّل حسابات الموظفين، وبعدين ضيف موظف بإيميل واختار "Send an invitation by email" واكتب اسم دخول. | الموظف يوصله إيميل دعوة ويدخل بنفسه، وأعلى التطبيق مكتوب فيه اسم الشركة (مش "BA Team"). | `site_status` (`users` فيه `employee=1`) |
 | 6 | الموظف يعمل حضور، ويبدأ بريك ويسيبه يعدّي الحد (45 دقيقة لو ماغيّرتوش في Features ← Break Management). | التنبيه يوصل لأدمن الشركة، ومايوصلش لحساب الدعم بتاعك. | `site_status` (السطر `break alerts`) |
 | 7 | في صفحة الشركة في HQ: **Issue the renewal invoice**، وبعدين **Record payment** برقم عملية تجريبي تاني. | الفترة تتمد شهر في `subscription`. | `hq_status` |
 | 8 | في الموقع، أدمن الشركة يصدّر الموظفين والرواتب. | الملفات تنزل كاملة. | مفيش، قولّي نزلت ولا لأ |
